@@ -1,0 +1,11 @@
+{
+  "name": "airscope",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node --check frontend/js/app.js && node --check frontend/js/api.js && node --check frontend/js/map.js && node --check frontend/js/aircraft.js && node --check frontend/js/search.js && node --check frontend/js/ui.js && node --check worker/index.js && node --check scripts/serve.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node --test"
+  }
+}
