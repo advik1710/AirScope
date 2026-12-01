@@ -1,5 +1,5 @@
 const PROVIDER = "https://api.adsb.lol";
-const DEFAULT_WORKER = "";
+const DEFAULT_WORKER = "https://airscope-api.advikalok17.workers.dev";
 const REQUEST_TIMEOUT_MS = 12000;
 
 export class ApiError extends Error {
