@@ -1,12 +1,14 @@
 import { searchAircraft } from "./api.js";
 
+const CACHE_MS = 30_000;
+
 export class AircraftSearch {
   constructor({ input, results, clearButton, onChoose, toast }) {
     this.input = input; this.results = results; this.clearButton = clearButton; this.onChoose = onChoose; this.toast = toast; this.timer = null; this.controller = null; this.cache = new Map();
     input.addEventListener("input", () => this.schedule());
     input.addEventListener("keydown", (event) => { if (event.key === "Escape") this.clear(); if (event.key === "Enter") { event.preventDefault(); this.run(); } });
     clearButton.addEventListener("click", () => this.clear());
-    document.addEventListener("click", (event) => { if (!event.target.closest(".search-card")) this.results.hidden = true; });
+    document.addEventListener("click", (event) => { if (!event.composedPath().includes(input.closest(".search-card"))) this.results.hidden = true; });
   }
 
   schedule() {
@@ -26,11 +28,12 @@ export class AircraftSearch {
     this.results.innerHTML = '<div class="search-empty">Searching community aircraft data…</div>';
     try {
       const key = query.toUpperCase();
-      let items = this.cache.get(key);
+      const cached = this.cache.get(key);
+      let items = cached && Date.now() - cached.at < CACHE_MS ? cached.items : null;
       if (!items) {
         const response = await searchAircraft(query, this.controller.signal);
         items = response.aircraft;
-        this.cache.set(key, items);
+        this.cache.set(key, { items, at: Date.now() });
         if (this.cache.size > 30) this.cache.delete(this.cache.keys().next().value);
       }
       if (this.input.value.trim() !== query) return;
