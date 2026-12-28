@@ -42,6 +42,35 @@ test("searches by ICAO24, exact callsign, and registration", async () => {
   assert.match(calls.at(-1), /\/v2\/callsign\/TEST%2042$/);
   await searchAircraft("reg:N123AB");
   assert.match(calls.at(-1), /\/v2\/reg\/N123AB$/);
+  await searchAircraft("reg:ABCDEF");
+  assert.match(calls.at(-1), /\/v2\/reg\/ABCDEF$/);
+});
+
+test("falls back to registration for N-numbers and spaces the two requests", async () => {
+  const times = [];
+  globalThis.fetch = async (url) => {
+    times.push([String(url).replace(/^.*\/v2/, ""), Date.now()]);
+    return new Response(JSON.stringify({ ac: [] }), { status: 200 });
+  };
+  try {
+    await searchAircraft("N123AB");
+    assert.deepEqual(times.map(([path]) => path), ["/callsign/N123AB", "/reg/N123AB"]);
+    assert.ok(times[1][1] - times[0][1] >= 1000);
+  } finally { globalThis.fetch = providerFetch; }
+});
+
+test("reports a cancelled request as AbortError, not as a timeout", async () => {
+  globalThis.fetch = (url, { signal }) => new Promise((resolve, reject) => {
+    signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+  });
+  try {
+    const inFlight = new AbortController();
+    setTimeout(() => inFlight.abort(), 1300);
+    await assert.rejects(fetchNearby(25, 55, 100, inFlight.signal), { name: "AbortError" });
+    const waiting = new AbortController();
+    waiting.abort();
+    await assert.rejects(fetchNearby(25, 55, 100, waiting.signal), { name: "AbortError" });
+  } finally { globalThis.fetch = providerFetch; }
 });
 
 test("surfaces provider rate limits and retry hints", async () => {

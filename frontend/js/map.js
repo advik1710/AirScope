@@ -2,8 +2,9 @@ export function createMap(container, onMoveEnd) {
   const map = new maplibregl.Map({
     container,
     style: "https://tiles.openfreemap.org/styles/dark",
-    center: [10, 24],
-    zoom: 2.6,
+    // Open over western Europe, where receiver coverage is dense.
+    center: [6, 50.5],
+    zoom: 4.6,
     minZoom: 1,
     maxZoom: 15,
     attributionControl: false,
@@ -13,6 +14,9 @@ export function createMap(container, onMoveEnd) {
     dragRotate: false
   });
   map.addControl(new maplibregl.AttributionControl({ compact: false }), "bottom-right");
+  // Marker headings assume north is up, and there is no control to reset a rotated map.
+  map.touchZoomRotate.disableRotation();
+  map.keyboard.disableRotation();
   map.on("moveend", () => onMoveEnd(map));
   map.on("error", (event) => {
     if (event?.error) console.warn("Map resource error:", event.error.message || event.error);

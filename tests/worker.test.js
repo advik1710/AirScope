@@ -42,3 +42,13 @@ test("answers browser preflight requests with CORS headers", async () => {
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://example.github.io");
   assert.equal(response.headers.get("Access-Control-Max-Age"), "86400");
 });
+
+test("does not let clients cache provider errors", async () => {
+  const workingFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("{}", { status: 503 });
+  try {
+    const response = await invoke("/api/v2/hex/abcdef", "192.0.2.12");
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get("Cache-Control"), "no-store");
+  } finally { globalThis.fetch = workingFetch; }
+});

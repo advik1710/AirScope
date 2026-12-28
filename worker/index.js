@@ -36,7 +36,7 @@ export default {
         cf: { cacheTtl: CACHE_SECONDS, cacheEverything: true }
       });
       const headers = new Headers(upstream.headers);
-      headers.set("Cache-Control", `public, max-age=${CACHE_SECONDS}`);
+      headers.set("Cache-Control", upstream.ok ? `public, max-age=${CACHE_SECONDS}` : "no-store");
       headers.set("Access-Control-Allow-Origin", cors.get("Access-Control-Allow-Origin"));
       headers.set("Access-Control-Allow-Methods", "GET, OPTIONS");
       headers.set("Access-Control-Allow-Headers", "Accept, Content-Type");
