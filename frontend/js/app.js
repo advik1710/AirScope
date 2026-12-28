@@ -124,7 +124,10 @@ function showDetails(aircraft) {
 // Center on the part of the map that the open panel leaves visible.
 function panelOffset() {
   const panel = $("#aircraft-panel");
-  return window.matchMedia("(max-width: 760px)").matches ? [0, -panel.offsetHeight / 2] : [-panel.offsetWidth / 2, 0];
+  if (!window.matchMedia("(max-width: 760px)").matches) return [-panel.offsetWidth / 2, 0];
+  // The sheet also covers the status bar, so only count the part that overlaps the map.
+  const covered = map.getContainer().getBoundingClientRect().bottom - (window.innerHeight - panel.offsetHeight);
+  return [0, -Math.max(0, covered) / 2];
 }
 
 function selectAircraft(hex) {

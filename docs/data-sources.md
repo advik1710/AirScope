@@ -1,29 +1,47 @@
 # Data sources and third-party terms
 
+AirScope's MIT license covers its own code only. Everything below keeps its own terms. Services can change or become unavailable, so review their current terms before running AirScope at scale.
+
+## What the browser contacts
+
+| Service | What it receives |
+| --- | --- |
+| AirScope's Cloudflare Worker, which queries adsb.lol | The map center and radius, and search terms |
+| OpenFreeMap | Requests for the map area on screen |
+| Planespotters.net | The registration or ICAO24 code of an aircraft when it is opened |
+| unpkg | A request for the MapLibre library |
+| GitHub Pages | Requests for the site itself |
+
+As with any website, each service also sees the visitor's IP address. adsb.lol is the exception, because the Worker makes those requests.
+
 ## Aircraft positions
 
-AirScope v0.1 uses the public API from [adsb.lol](https://www.adsb.lol/docs/open-data/api). Aircraft observations come from a community receiver network and can include ADS-B, Mode S, and multilateration data. Coverage, field availability, and freshness vary. A returned aircraft count is the number received for the currently queried area, not a worldwide count.
+Positions come from the public [adsb.lol API](https://www.adsb.lol/docs/open-data/api), a community receiver network. They can include ADS-B, Mode S, and multilateration data. Coverage, available fields, and freshness vary. The aircraft count is the number received for the area searched, not a worldwide total.
 
-The provider states that its API and public data are licensed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). AirScope attributes the provider in the UI and identifies the ODbL. The license for the app's code does not relicense the provider's database. If redistributing a database or adapted database, review the ODbL share-alike and notice requirements for that use.
+The provider licenses its API and public data under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), and AirScope credits it in the app. If you redistribute the data or a database built from it, review the ODbL's share-alike and notice requirements.
 
-Unauthenticated API access is limited to 500 requests per day per IP according to the provider's documentation. `429` responses are shown as a rate-limit state. The app polls every 180 seconds when visible, and map movement and search add requests. The provider can adjust service behavior and limits.
-
-Search supports exact callsigns and ICAO24 identifiers. Registration queries can use a `reg:` prefix or a hyphenated registration. A registration may be unavailable in the live data.
+Anonymous access is limited to 500 requests per day per IP address, according to the provider. AirScope shows a rate-limit message when it receives a `429` response.
 
 ## Map
 
-AirScope uses the public [OpenFreeMap](https://openfreemap.org/) vector map service, styled with its dark map, via MapLibre GL JS. OpenFreeMap documents the public service as free to use without keys or view/request limits; this is a third-party hosted service and may change. Visible attribution includes OpenFreeMap, OpenMapTiles, and OpenStreetMap. OpenStreetMap data is available under ODbL; see [OSMF's copyright page](https://www.openstreetmap.org/copyright).
+The map uses the public [OpenFreeMap](https://openfreemap.org/) service and its dark style, with some colors adjusted. OpenFreeMap describes the service as free to use without an API key or request limits. The map credits OpenFreeMap, OpenMapTiles, and OpenStreetMap. OpenStreetMap data is available under the ODbL; see its [copyright page](https://www.openstreetmap.org/copyright).
 
-## Photos
+## Photos of the exact aircraft
 
-Opening an aircraft sends its registration, or its ICAO24 code when the registration is unknown, from the browser to the [Planespotters.net](https://www.planespotters.net/) photo API. The photo is loaded directly from their servers, credited to its photographer, and linked to its Planespotters page. AirScope does not store or proxy these images. Lookups are kept in memory for up to 12 hours, and pause for a minute after a `429` response. Photos remain the property of their photographers.
+These come from the [Planespotters.net](https://www.planespotters.net/) [photo API](https://www.planespotters.net/photo/api) and belong to their photographers. Each photo is credited, links to its Planespotters page, and loads directly from their servers. AirScope does not store or proxy the images. Lookup results stay in memory for up to 12 hours, and lookups pause for a minute after a `429` response.
 
-If there is no photo, AirScope shows one of the images in `assets/aircraft/`: the same type, or the closest variant, in its manufacturer's livery. The caption says it is not the actual aircraft. These images come from Wikimedia Commons, were resized and converted to WebP, and keep their original licenses. See [CREDITS.md](../assets/aircraft/CREDITS.md). When adding one, use a manufacturer livery with no airline titles, and record its author, license, and source there and in `frontend/js/type-photos.js`.
+## Bundled photos
 
-## Fonts and icons
+When there is no photo of the exact aircraft, AirScope shows one from `assets/aircraft/`: the same type, or the closest variant, in its manufacturer's livery. The caption says it is not the actual aircraft. The photos come from Wikimedia Commons and were resized and converted to WebP. [CREDITS.md](../assets/aircraft/CREDITS.md) lists each author, license, and original.
 
-IBM Plex Sans and Plex Mono are bundled in `assets/fonts/` under the [SIL Open Font License 1.1](../assets/fonts/OFL.txt). Interface icons are from [Lucide](https://lucide.dev/license) under the ISC license.
+### Adding a bundled photo
 
-## Libraries
+1. Choose an openly licensed photo in manufacturer livery, with no airline titles.
+2. Resize it to 640 pixels wide and save it as WebP in `assets/aircraft/`.
+3. Add its author, license, and source to `assets/aircraft/CREDITS.md` and `frontend/js/type-photos.js`.
 
-MapLibre GL JS is loaded from unpkg under its open-source license. Apart from the photos, fonts, and icons above, the project does not bundle third-party code or map data. Review each upstream project's current license and service terms before deploying at scale.
+## Fonts, icons, and libraries
+
+- **IBM Plex Sans and Mono** are bundled in `assets/fonts/` under the [SIL Open Font License 1.1](../assets/fonts/OFL.txt).
+- **Lucide** icons are used under the [ISC license](https://lucide.dev/license).
+- **MapLibre GL JS** is loaded from unpkg under its [BSD 3-Clause license](https://github.com/maplibre/maplibre-gl-js/blob/main/LICENSE.txt).
