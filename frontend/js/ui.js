@@ -24,22 +24,19 @@ export const ui = {
     $("#aircraft-panel").hidden = !aircraft;
     if (!aircraft) return;
     const set = (id, value) => { $(id).textContent = value || "Unavailable"; };
-    set("#panel-callsign", aircraft.callsign || "Unknown callsign");
-    set("#panel-type", aircraft.type || "Aircraft type unavailable");
+    set("#panel-callsign", aircraft.callsign || "No callsign");
+    set("#panel-type", aircraft.type || "Unknown");
     set("#panel-hex", aircraft.hex);
-    set("#panel-altitude", aircraft.altitude === "ground" ? "On ground" : aircraft.altitude != null ? `${Math.round(aircraft.altitude).toLocaleString()} ft` : "Unavailable");
+    set("#panel-altitude", aircraft.altitude === "ground" ? "On ground" : aircraft.altitude != null ? `${Math.round(aircraft.altitude).toLocaleString()} ft` : "Unknown");
     set("#panel-speed", aircraft.speed != null ? `${Math.round(aircraft.speed)} kt` : "Unavailable");
     set("#panel-heading", aircraft.heading != null ? `${Math.round(aircraft.heading)}°` : "Unavailable");
     set("#panel-vrate", aircraft.verticalRate != null ? `${aircraft.verticalRate > 0 ? "+" : ""}${Math.round(aircraft.verticalRate)} ft/min` : "Unavailable");
     set("#panel-position", `${aircraft.lat.toFixed(4)}, ${aircraft.lon.toFixed(4)}`);
-    set("#panel-squawk", aircraft.squawk);
-    set("#panel-registration", aircraft.registration);
-    const age = aircraft.seen != null ? formatAge(aircraft.seen) : "Age unavailable";
-    $("#panel-age").textContent = age;
-    $("#panel-source-age").textContent = age;
+    set("#panel-squawk", aircraft.squawk || "Unknown");
+    set("#panel-registration", aircraft.registration || "Unknown");
+    $("#panel-source-age").textContent = aircraft.seen != null ? formatAge(aircraft.seen) : "Age unavailable";
   },
-  dialog({ eyebrow, title, content }) {
-    $("#dialog-eyebrow").textContent = eyebrow;
+  dialog({ title, content }) {
     $("#dialog-title").textContent = title;
     $("#dialog-content").innerHTML = content;
     $("#info-dialog").showModal();

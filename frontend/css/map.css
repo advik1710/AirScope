@@ -1,1 +1,23 @@
-#map{position:absolute;inset:0;background:#0a0d12}.map-vignette{position:absolute;z-index:1;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,transparent 32%,rgba(5,6,8,.12) 75%,rgba(5,6,8,.36) 100%)}.maplibregl-ctrl-bottom-left{display:none}.maplibregl-ctrl-bottom-right{right:22px!important;bottom:18px!important}.maplibregl-ctrl-attrib{font:9px var(--font)!important;color:rgba(230,233,238,.7)!important;background:rgba(10,11,14,.56)!important;backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.08);border-radius:7px!important;padding:3px 7px!important}.maplibregl-ctrl-attrib a{color:#c8cbd2!important}.maplibregl-ctrl-attrib-button{display:none!important}.maplibregl-ctrl-logo{display:none!important}.maplibregl-canvas{outline:none}.plane-marker{width:24px;height:24px;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer;transition:filter .22s;filter:drop-shadow(0 2px 4px rgba(0,0,0,.75))}.plane-marker svg{width:20px;height:20px;fill:#c8ddf6;stroke:rgba(11,17,25,.9);stroke-width:1.1;overflow:visible;transform:rotate(var(--heading,0deg))}/* MapLibre owns transform and opacity on the marker element, so scale and fade the icon inside it. */.plane-marker svg{transition:opacity .2s,scale .22s}.plane-marker.is-stale svg{opacity:.42}.plane-marker:hover svg{scale:1.28}.plane-marker:hover{filter:drop-shadow(0 0 7px rgba(146,199,255,.75))}.plane-marker.is-selected{filter:drop-shadow(0 0 8px rgba(160,207,255,.9))}.plane-marker.is-selected svg{fill:#e4f1ff;scale:1.34;opacity:1}.plane-marker[hidden]{display:none}.maplibregl-marker{will-change:transform}.cluster-badge{width:32px;height:32px;border:1px solid rgba(189,219,255,.62);background:rgba(120,170,225,.3);border-radius:50%;color:#e5f2ff;font:600 9px var(--font);display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 0 0 5px rgba(133,185,242,.08),0 3px 12px rgba(0,0,0,.45);backdrop-filter:blur(5px);transition:background .2s}.cluster-badge:hover{background:rgba(120,170,225,.44)}
+#map { position: absolute; inset: 0; background: #1d1e21; }
+.maplibregl-canvas { outline: none; }
+.maplibregl-map { font: 400 12px/16px var(--sans); }
+.maplibregl-ctrl-attrib.maplibregl-ctrl { padding: 4px 8px; background: var(--surface); color: var(--text-2); font: 400 11px/16px var(--sans); }
+.maplibregl-ctrl-attrib a { color: var(--text-2); }
+.maplibregl-ctrl-bottom-right { z-index: 2; }
+
+[data-band="ground"], [data-band="unknown"] { --plane: var(--alt-ground); }
+[data-band="low"] { --plane: var(--alt-low); }
+[data-band="mid"] { --plane: var(--alt-mid); }
+[data-band="high"] { --plane: var(--alt-high); }
+[data-band="cruise"] { --plane: var(--alt-cruise); }
+
+/* MapLibre owns transform and opacity on the marker element, so scale and fade the icon inside it. */
+.plane-marker { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.plane-marker svg { width: var(--plane-size, 16px); height: var(--plane-size, 16px); overflow: visible; fill: var(--plane); stroke: var(--deep); stroke-width: 2; paint-order: stroke; transform: rotate(var(--heading, 0deg)); transition: scale 150ms var(--ease); }
+/* Hollow when the feed has no altitude, so it is not mistaken for a parked aircraft. */
+.plane-marker[data-band="unknown"] svg { fill: var(--deep); stroke: var(--plane); stroke-width: 1.5; }
+.plane-marker.is-stale svg { opacity: 0.45; }
+.plane-marker:hover, .plane-marker:focus-visible { z-index: 1; }
+.plane-marker:hover svg { scale: 1.3; }
+.plane-marker.is-selected { z-index: 2; box-shadow: 0 0 0 1.5px var(--accent); }
+.plane-marker.is-selected svg { width: 20px; height: 20px; fill: var(--accent); stroke: var(--deep); opacity: 1; }

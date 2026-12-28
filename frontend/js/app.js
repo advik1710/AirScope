@@ -1,6 +1,7 @@
 import { fetchNearby, getCustomWorkerUrl, setWorkerUrl, ApiError } from "./api.js";
 import { AircraftLayer } from "./aircraft.js";
 import { createMap, pointRadiusForZoom } from "./map.js";
+import { PhotoPanel } from "./photos.js";
 import { AircraftSearch } from "./search.js";
 import { ui, formatAge } from "./ui.js";
 
@@ -8,7 +9,7 @@ const REFRESH_MS = 180_000;
 const $ = (selector) => document.querySelector(selector);
 let map; let layer; let selected = null; let lastSuccessfulAt = 0; let latest = []; let pinnedAircraft = null;
 let moveTimer; let requestController; let requestSequence = 0; let toastErrorAt = 0;
-let nextRefreshAt = 0; let refreshTimer;
+let nextRefreshAt = 0; let shownHex = null; let refreshTimer;
 
 try {
   await waitForMapLibre();
@@ -23,20 +24,27 @@ map = createMap("map", () => {
   moveTimer = setTimeout(() => refreshNearby(), 700);
 });
 layer = new AircraftLayer(map, { onSelect: selectAircraft });
+const photos = new PhotoPanel({ figure: $("#panel-photo"), image: $("#panel-photo-image"), link: $("#panel-photo-link"), caption: $("#panel-photo-caption") });
 // Aircraft markers do not depend on the map style, so a slow or blocked tile server must not hold them back.
 refreshNearby();
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() >= nextRefreshAt) refreshNearby(); });
 
 new AircraftSearch({ input: $("#search-input"), results: $("#search-results"), clearButton: $("#clear-search"), onChoose: chooseSearchResult });
 document.querySelectorAll(".filter-chip").forEach((button) => button.addEventListener("click", () => {
-  document.querySelectorAll(".filter-chip").forEach((chip) => chip.classList.toggle("is-active", chip === button));
+  document.querySelectorAll(".filter-chip").forEach((chip) => {
+    chip.classList.toggle("is-active", chip === button);
+    chip.setAttribute("aria-pressed", String(chip === button));
+  });
   layer.setFilter(button.dataset.filter);
 }));
 
 $("#zoom-in").addEventListener("click", () => map.zoomIn({ duration: 300 }));
 $("#zoom-out").addEventListener("click", () => map.zoomOut({ duration: 300 }));
-$("#close-panel").addEventListener("click", clearSelection);
-$("#recenter-button").addEventListener("click", () => { if (selected) layer.focus(selected.hex); });
+$("#close-panel").addEventListener("click", closePanel);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && selected && !$("#info-dialog").open && event.target !== $("#search-input")) closePanel();
+});
+$("#recenter-button").addEventListener("click", () => { if (selected) layer.focus(selected.hex, 9, panelOffset()); });
 $("#copy-hex").addEventListener("click", async () => {
   if (!selected?.hex) return;
   try { await navigator.clipboard.writeText(selected.hex); ui.toast("ICAO24 copied"); }
@@ -67,7 +75,7 @@ async function refreshNearby() {
     layer.update(mergePinned(latest));
     if (selected) {
       const updated = layer.get(selected.hex);
-      if (updated) { selected = updated; ui.details(selected); }
+      if (updated) { selected = updated; showDetails(selected); }
       else clearSelection();
     }
     lastSuccessfulAt = Date.now();
@@ -96,21 +104,41 @@ function mergePinned(records) {
 }
 
 function clearSelection() {
-  selected = null; pinnedAircraft = null; layer.setSelected(null); ui.details(null);
+  selected = null; pinnedAircraft = null; layer.setSelected(null); showDetails(null);
+}
+
+function closePanel() {
+  const hex = selected?.hex;
+  clearSelection();
+  // Return keyboard users to the aircraft they opened.
+  if (hex) layer.focusMarker(hex);
+}
+
+function showDetails(aircraft) {
+  if (aircraft && aircraft.hex !== shownHex) $("#aircraft-panel").scrollTop = 0;
+  shownHex = aircraft?.hex ?? null;
+  ui.details(aircraft);
+  photos.show(aircraft);
+}
+
+// Center on the part of the map that the open panel leaves visible.
+function panelOffset() {
+  const panel = $("#aircraft-panel");
+  return window.matchMedia("(max-width: 760px)").matches ? [0, -panel.offsetHeight / 2] : [-panel.offsetWidth / 2, 0];
 }
 
 function selectAircraft(hex) {
   const aircraft = layer.get(hex);
   if (!aircraft) return;
   if (pinnedAircraft?.aircraft.hex !== hex) pinnedAircraft = null;
-  selected = aircraft; layer.setSelected(hex); ui.details(aircraft);
+  selected = aircraft; layer.setSelected(hex); showDetails(aircraft);
 }
 
 function chooseSearchResult(aircraft) {
   pinnedAircraft = { aircraft, at: Date.now() };
   layer.update(mergePinned(latest));
   selectAircraft(aircraft.hex);
-  layer.focus(aircraft.hex, 8);
+  layer.focus(aircraft.hex, 8, panelOffset());
 }
 
 function updateFreshness() {
@@ -134,16 +162,16 @@ function scheduleRefresh() {
 }
 
 function showAbout() {
-  ui.dialog({ eyebrow: "ABOUT AIRSCOPE", title: "See the skies differently.", content: `<p>AirScope is a free, ad-free, open-source view of aircraft positions reported by a global community of radio receivers.</p><p class="notice">ADS-B coverage is not complete or guaranteed. Aircraft may be missing, delayed, or have fields unavailable. This is a situational awareness tool, not a source for navigation or safety decisions.</p><p>No account is needed. Aircraft data is provided by <a href="https://www.adsb.lol/docs/open-data/api" target="_blank" rel="noreferrer">adsb.lol</a> and is licensed under ODbL 1.0. The map is provided by <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>.</p><p>AirScope application code is MIT licensed. Third-party data and map services have separate terms and licenses.</p>` });
+  ui.dialog({ title: "About AirScope", content: `<p>AirScope is a free, ad-free, open-source view of aircraft positions reported by a global community of radio receivers.</p><p class="notice">ADS-B coverage is not complete or guaranteed. Aircraft may be missing, delayed, or have fields unavailable. This is a situational awareness tool, not a source for navigation or safety decisions.</p><p>No account is needed. Aircraft data is provided by <a href="https://www.adsb.lol/docs/open-data/api" target="_blank" rel="noreferrer">adsb.lol</a> and is licensed under ODbL 1.0. The map is provided by <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>.</p><p>AirScope application code is MIT licensed. Third-party data and map services have separate terms and licenses.</p>` });
 }
 
 function showSources() {
-  ui.dialog({ eyebrow: "DATA & SOURCES", title: "Built on open data.", content: `<p><strong>Aircraft data</strong><br><a href="https://www.adsb.lol/docs/open-data/api" target="_blank" rel="noreferrer">adsb.lol API</a> · ADS-B/Mode S reports gathered by volunteer receivers. Public aircraft data is licensed under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">Open Database License (ODbL) 1.0</a>. Requests from this app go through a Cloudflare Worker, because the provider does not accept direct requests from browsers.</p><p><strong>Map</strong><br><a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> · map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Map style and hosting terms are set by their respective providers.</p><p class="notice">The public adsb.lol API allows 500 unauthenticated requests per day per IP. AirScope refreshes automatically every 3 minutes, but manual panning and search also make requests. Your provider may throttle usage. Coverage varies with receiver availability and is not complete worldwide.</p>` });
+  ui.dialog({ title: "Data and sources", content: `<p><strong>Aircraft data</strong><br><a href="https://www.adsb.lol/docs/open-data/api" target="_blank" rel="noreferrer">adsb.lol API</a> · ADS-B/Mode S reports gathered by volunteer receivers. Public aircraft data is licensed under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">Open Database License (ODbL) 1.0</a>. Requests from this app go through a Cloudflare Worker, because the provider does not accept direct requests from browsers.</p><p><strong>Map</strong><br><a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> · map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Map style and hosting terms are set by their respective providers.</p><p><strong>Photos</strong><br>Photos of the exact aircraft come from <a href="https://www.planespotters.net/" target="_blank" rel="noopener">Planespotters.net</a> and belong to the credited photographers. Opening an aircraft sends its registration or ICAO24 code to that site. When it has no photo, AirScope shows the aircraft type in its manufacturer's livery, from Wikimedia Commons, with the <a href="https://github.com/advik1710/AirScope/blob/main/assets/aircraft/CREDITS.md" target="_blank" rel="noopener">credits listed here</a>.</p><p><strong>Type and icons</strong><br>IBM Plex, under the SIL Open Font License. Interface icons from <a href="https://lucide.dev/" target="_blank" rel="noopener">Lucide</a>, under the ISC license.</p><p class="notice">The public adsb.lol API allows 500 unauthenticated requests per day per IP. AirScope refreshes automatically every 3 minutes, but manual panning and search also make requests. Your provider may throttle usage. Coverage varies with receiver availability and is not complete worldwide.</p>` });
 }
 
 function showSettings() {
   const current = getCustomWorkerUrl();
-  ui.dialog({ eyebrow: "SETTINGS", title: "Connection preferences.", content: `<p>Optionally route aircraft requests through your own Cloudflare Worker to share short-lived cached responses across visitors. Leave blank to use the default AirScope Worker.</p><div class="settings-field"><label for="worker-url">CLOUDFLARE WORKER URL</label><input id="worker-url" type="url" placeholder="https://airscope-api.example.workers.dev" value="${escapeAttr(current)}" autocomplete="url"></div><button id="save-worker" class="dialog-action" type="button">Save connection</button><p>Worker setup instructions are in the repository README. No provider key or login is stored by AirScope.</p>` });
+  ui.dialog({ title: "Settings", content: `<p>Optionally route aircraft requests through your own Cloudflare Worker to share short-lived cached responses across visitors. Leave blank to use the default AirScope Worker.</p><div class="settings-field"><label for="worker-url">Cloudflare Worker URL</label><input id="worker-url" type="url" placeholder="https://airscope-api.example.workers.dev" value="${escapeAttr(current)}" autocomplete="url"></div><button id="save-worker" class="dialog-action" type="button">Save connection</button><p>Worker setup instructions are in the repository README. No provider key or login is stored by AirScope.</p>` });
   $("#save-worker").addEventListener("click", () => {
     try { setWorkerUrl($("#worker-url").value); $("#info-dialog").close(); ui.toast("Connection preference saved"); refreshNearby(); }
     catch (error) { ui.toast(error.message); }
