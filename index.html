@@ -2,12 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#08090b" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#141415" />
     <meta name="description" content="A free, open-source window into live aircraft activity around the world." />
     <title>AirScope — See the skies differently</title>
+    <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://tiles.openfreemap.org" />
     <link rel="preconnect" href="https://airscope-api.advikalok17.workers.dev" crossorigin />
+    <link rel="preload" href="./assets/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin />
     <link href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css" rel="stylesheet" />
     <link href="./frontend/css/variables.css" rel="stylesheet" />
     <link href="./frontend/css/style.css" rel="stylesheet" />
@@ -18,78 +20,99 @@
   </head>
   <body>
     <main class="app-shell">
-      <div id="map" class="map" aria-label="Interactive live aircraft map"></div>
-      <div class="map-vignette" aria-hidden="true"></div>
-
-      <header class="topbar glass">
+      <header class="topbar">
         <a class="brand" href="./" aria-label="AirScope home">
-          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 3 19.2 13.1 29 17l-9.8 1.9L16 29l-3.2-10.1L3 17l9.8-3.9L16 3Z"/><path d="m16 3 1.4 10.6 11.6 3.4-11.6 1.9L16 29"/></svg></span>
-          <span class="brand-copy"><strong>AirScope</strong><small>See the skies differently.</small></span>
+          <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.9 0 1.5 1.2 1.5 3v4.2l8 4.8v2l-8-2.4v4.6l2.5 1.9V22L12 20.9 8 22v-1.9l2.5-1.9v-4.6l-8 2.4v-2l8-4.8V5c0-1.8.6-3 1.5-3Z"/></svg>
+          <strong>AirScope</strong>
         </a>
-        <div class="topbar-center">
-          <div class="live-state" id="connection-state"><span class="status-dot"></span><span id="connection-label">Connecting</span></div>
-          <span class="topbar-divider"></span>
-          <span class="coverage-label">COMMUNITY RADAR</span>
-        </div>
+
+        <section class="search-card" aria-label="Aircraft search">
+          <div class="search-box">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="search-input" type="search" placeholder="Callsign, registration or ICAO24" autocomplete="off" spellcheck="false" aria-label="Search callsign, registration or ICAO24" />
+            <button id="clear-search" class="icon-button clear-search" type="button" aria-label="Clear search" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+          </div>
+          <div id="search-results" class="search-results" hidden></div>
+        </section>
+
         <div class="topbar-actions">
-          <button class="icon-button" id="about-button" aria-label="About AirScope" title="About AirScope"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></button>
-          <button class="icon-button" id="settings-button" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z" transform="translate(1 1) scale(.92)"/></svg></button>
+          <div class="live-state" id="connection-state" role="status"><span class="status-dot"></span><span id="connection-label">Connecting</span></div>
+          <button class="icon-button" id="about-button" type="button" aria-label="About AirScope" title="About AirScope"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
+          <button class="icon-button" id="settings-button" type="button" aria-label="Settings" title="Settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></button>
         </div>
       </header>
 
-      <section class="search-card glass" aria-label="Aircraft search">
-        <div class="search-box">
-          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
-          <input id="search-input" type="search" placeholder="Callsign, registration or ICAO24" autocomplete="off" spellcheck="false" aria-label="Search callsign, registration or ICAO24" />
-          <kbd>↵</kbd>
-          <button id="clear-search" class="clear-search" aria-label="Clear search" hidden>×</button>
-        </div>
-        <div id="search-results" class="search-results" hidden></div>
-        <div class="search-hint"><span class="hint-key">⌕</span> Track an aircraft by its flight number or hex code</div>
-        <div class="filter-row" aria-label="Aircraft filters"><button class="filter-chip is-active" data-filter="all" type="button">All</button><button class="filter-chip" data-filter="airborne" type="button">Airborne</button><button class="filter-chip" data-filter="ground" type="button">On ground</button></div>
-      </section>
+      <div class="stage">
+        <div id="map" class="map" aria-label="Interactive live aircraft map"></div>
 
-      <aside class="map-tools glass" aria-label="Map controls">
-        <button id="zoom-in" class="tool-button" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-        <button id="zoom-out" class="tool-button" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
-        <span class="tool-separator"></span>
-        <button id="locate-button" class="tool-button" aria-label="Go to my location" title="Go to my location"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
-      </aside>
+        <section class="traffic-card" aria-label="Aircraft in this area">
+          <div class="traffic-copy" aria-live="polite">
+            <strong id="aircraft-count">—</strong>
+            <span id="area-caption">aircraft in this area</span>
+          </div>
+          <p class="map-status" id="map-status"><span id="map-status-text">Finding aircraft nearby</span></p>
+          <div class="filter-row" role="group" aria-label="Aircraft filters"><button class="filter-chip is-active" data-filter="all" type="button" aria-pressed="true">All</button><button class="filter-chip" data-filter="airborne" type="button" aria-pressed="false">Airborne</button><button class="filter-chip" data-filter="ground" type="button" aria-pressed="false">On ground</button></div>
+          <div class="legend">
+            <span class="legend-title">Altitude, ft</span>
+            <ul>
+              <li data-band="ground">Ground</li>
+              <li data-band="low">0–10k</li>
+              <li data-band="mid">10–20k</li>
+              <li data-band="high">20–30k</li>
+              <li data-band="cruise">30k+ ft</li>
+            </ul>
+          </div>
+        </section>
 
-      <section class="traffic-card glass" aria-live="polite">
-        <div class="traffic-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4v23m0-8 11-6v-3l-11 4-11-4v3l11 6Zm0-10 6-3V9l-6 2-6-2V6l6 3Z"/></svg></div>
-        <div class="traffic-copy"><span class="eyebrow">IN THIS AREA</span><strong id="aircraft-count">—</strong><small id="area-caption">Aircraft with a recent position</small></div>
-        <div class="traffic-pulse"><span></span><span></span><span></span></div>
-      </section>
+        <aside class="map-tools" aria-label="Map controls">
+          <button id="zoom-in" class="tool-button" type="button" aria-label="Zoom in" title="Zoom in"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+          <button id="zoom-out" class="tool-button" type="button" aria-label="Zoom out" title="Zoom out"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          <button id="locate-button" class="tool-button" type="button" aria-label="Go to my location" title="Go to my location"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3"/><path d="M19 12h3"/><path d="M12 2v3"/><path d="M12 19v3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </aside>
 
-      <div class="map-status glass" id="map-status"><span class="loading-ring"></span><span id="map-status-text">Finding aircraft nearby</span></div>
-      <div class="freshness glass"><span class="freshness-mark"></span><span id="freshness-text">Waiting for first update</span><span class="freshness-sep">·</span><span id="next-update">Live data</span></div>
+        <section id="aircraft-panel" class="aircraft-panel" aria-label="Aircraft details" hidden>
+          <div class="panel-header"><h2>Aircraft details</h2><button id="close-panel" class="icon-button" type="button" aria-label="Close aircraft details"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+          <div class="panel-body" id="panel-body">
+            <figure class="panel-photo" id="panel-photo">
+              <div class="photo-frame">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.9 0 1.5 1.2 1.5 3v4.2l8 4.8v2l-8-2.4v4.6l2.5 1.9V22L12 20.9 8 22v-1.9l2.5-1.9v-4.6l-8 2.4v-2l8-4.8V5c0-1.8.6-3 1.5-3Z"/></svg>
+                <a id="panel-photo-link" target="_blank" rel="noopener" hidden><img id="panel-photo-image" alt="" /></a>
+              </div>
+              <figcaption id="panel-photo-caption"></figcaption>
+            </figure>
+            <dl class="strip">
+              <div class="strip-callsign"><dt>Callsign</dt><dd id="panel-callsign">No callsign</dd></div>
+              <div><dt>Altitude</dt><dd id="panel-altitude">Unknown</dd></div>
+              <div><dt>Registration</dt><dd id="panel-registration">Unknown</dd></div>
+              <div><dt>Type</dt><dd id="panel-type">Unknown</dd></div>
+              <div><dt>Squawk</dt><dd id="panel-squawk">Unknown</dd></div>
+            </dl>
+            <dl class="readings">
+              <div><dt>Ground speed</dt><dd id="panel-speed">Unavailable</dd></div>
+              <div><dt>Heading</dt><dd id="panel-heading">Unavailable</dd></div>
+              <div><dt>Vertical rate</dt><dd id="panel-vrate">Unavailable</dd></div>
+              <div><dt>Position</dt><dd id="panel-position">Unavailable</dd></div>
+              <div><dt>ICAO24</dt><dd><span id="panel-hex">—</span><button id="copy-hex" class="icon-button" type="button" aria-label="Copy ICAO24" title="Copy ICAO24"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></button></dd></div>
+            </dl>
+          </div>
+          <div class="panel-footer">
+            <div class="panel-source"><span>ADS-B community network</span><span id="panel-source-age">—</span></div>
+            <button id="recenter-button" class="primary-button" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M22 12h-4"/><path d="M6 12H2"/><path d="M12 6V2"/><path d="M12 22v-4"/></svg>Center on aircraft</button>
+          </div>
+        </section>
+
+        <div id="toast" class="toast" role="status" hidden></div>
+      </div>
 
       <footer class="map-footer">
-        <span>Coverage follows community receiver availability</span>
-        <button id="data-sources-button" class="text-button">Data &amp; sources <span>↗</span></button>
+        <div class="freshness"><span class="freshness-mark"></span><span id="freshness-text">Waiting for first update</span><span id="next-update">Live data</span></div>
+        <span class="coverage">Coverage depends on community receivers</span>
+        <button id="data-sources-button" class="text-button" type="button">Data and sources</button>
       </footer>
 
-      <section id="aircraft-panel" class="aircraft-panel glass" aria-label="Aircraft details" hidden>
-        <div class="panel-grab"></div>
-        <div class="panel-header"><div><span class="eyebrow">AIRCRAFT DETAILS</span><span id="panel-age" class="age-tag">—</span></div><button id="close-panel" class="icon-button close-button" aria-label="Close aircraft details">×</button></div>
-        <div class="aircraft-identity"><div class="large-plane-icon"><svg viewBox="0 0 32 32"><path d="M16 3.5 18.8 13l9.2 3.5-9.2 1.8L16 28.5l-2.8-10.2L4 16.5l9.2-3.5L16 3.5Z"/></svg></div><div class="identity-copy"><strong id="panel-callsign">Unknown callsign</strong><span id="panel-type">Aircraft</span></div></div>
-        <div class="hex-strip"><span>ICAO24</span><strong id="panel-hex">—</strong><button id="copy-hex" class="copy-button" title="Copy ICAO24">Copy</button></div>
-        <div class="detail-grid">
-          <div class="detail-cell"><span>ALTITUDE</span><strong id="panel-altitude">Unavailable</strong></div><div class="detail-cell"><span>GROUND SPEED</span><strong id="panel-speed">Unavailable</strong></div>
-          <div class="detail-cell"><span>HEADING</span><strong id="panel-heading">Unavailable</strong></div><div class="detail-cell"><span>VERTICAL RATE</span><strong id="panel-vrate">Unavailable</strong></div>
-          <div class="detail-cell"><span>POSITION</span><strong id="panel-position">Unavailable</strong></div><div class="detail-cell"><span>SQUAWK</span><strong id="panel-squawk">Unavailable</strong></div>
-          <div class="detail-cell detail-wide"><span>REGISTRATION</span><strong id="panel-registration">Unavailable</strong></div>
-        </div>
-        <div class="panel-source"><span class="source-dot"></span><span>ADS-B community network</span><span class="source-age" id="panel-source-age">—</span></div>
-        <button id="recenter-button" class="recenter-button">Center on aircraft <span>↗</span></button>
-      </section>
-
-      <div id="toast" class="toast glass" role="status" hidden></div>
-
-      <dialog id="info-dialog" class="info-dialog glass">
-        <form method="dialog"><button class="icon-button dialog-close" aria-label="Close">×</button></form>
-        <span class="eyebrow" id="dialog-eyebrow">ABOUT AIRSCOPE</span><h2 id="dialog-title">See the skies differently.</h2><div id="dialog-content" class="dialog-content"></div>
+      <dialog id="info-dialog" class="info-dialog" aria-labelledby="dialog-title">
+        <form method="dialog"><button class="icon-button" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></form>
+        <h2 id="dialog-title">About AirScope</h2><div id="dialog-content" class="dialog-content"></div>
       </dialog>
     </main>
   </body>

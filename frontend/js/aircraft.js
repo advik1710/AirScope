@@ -1,5 +1,16 @@
-const SVG_PLANE = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5 18.8 13l9.2 3.5-9.2 1.8L16 28.5l-2.8-10.2L4 16.5l9.2-3.5L16 3.5Z"/></svg>';
+import { PLANE_SVG } from "./icons.js";
+
 const MOVE_DURATION = 850;
+const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+
+export function altitudeBand(altitude) {
+  if (altitude === "ground") return "ground";
+  if (!Number.isFinite(altitude)) return "unknown";
+  if (altitude < 10_000) return "low";
+  if (altitude < 20_000) return "mid";
+  if (altitude < 30_000) return "high";
+  return "cruise";
+}
 
 export class AircraftLayer {
   constructor(map, { onSelect }) {
@@ -9,8 +20,15 @@ export class AircraftLayer {
     this.selectedHex = null;
     this.frames = new Map();
     this.filter = "all";
-    this.clusters = new Map();
-    this.map.on("moveend", () => this.renderClusters());
+    this.tabStop = null;
+    const container = map.getContainer();
+    const resize = () => {
+      const zoom = map.getZoom();
+      container.style.setProperty("--plane-size", zoom < 4 ? "12px" : zoom < 6 ? "16px" : zoom < 8 ? "20px" : "24px");
+    };
+    resize();
+    map.on("zoom", resize);
+    map.on("moveend", () => this.updateTabStop());
   }
 
   update(records) {
@@ -32,90 +50,54 @@ export class AircraftLayer {
       }
     }
     this.applyFilter();
-    this.renderClusters();
-    this.setSelected(this.selectedHex);
   }
 
-  setFilter(filter) { this.filter = filter; this.applyFilter(); this.renderClusters(); }
+  setFilter(filter) { this.filter = filter; this.applyFilter(); }
 
   applyFilter() {
-    for (const entry of this.markers.values()) {
+    for (const [hex, entry] of this.markers) {
       const onGround = entry.aircraft.altitude === "ground";
       const visible = this.filter === "all" || (this.filter === "ground" && onGround) || (this.filter === "airborne" && !onGround);
-      entry.filterVisible = visible;
-      entry.element.hidden = !visible;
+      // The selected aircraft stays on the map whatever the filter.
+      entry.element.hidden = !visible && hex !== this.selectedHex;
       entry.element.classList.toggle("is-stale", entry.aircraft.seen != null && entry.aircraft.seen > 300);
+      entry.element.classList.toggle("is-selected", hex === this.selectedHex);
     }
-  }
-
-  renderClusters() {
-    const active = [...this.markers.values()].filter((entry) => entry.filterVisible && entry.aircraft.hex !== this.selectedHex);
-    if (active.length <= 80) {
-      for (const [hex, entry] of this.markers) entry.element.hidden = !entry.filterVisible && hex !== this.selectedHex;
-      for (const cluster of this.clusters.values()) cluster.marker.remove();
-      this.clusters.clear();
-      return;
-    }
-    const groups = new Map();
-    for (const entry of active) {
-      const point = this.map.project(entry.position);
-      const key = `${Math.floor(point.x / 44)}:${Math.floor(point.y / 44)}`;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(entry);
-    }
-    const used = new Set();
-    for (const [key, entries] of groups) {
-      if (entries.length < 2) continue;
-      used.add(key);
-      for (const entry of entries) entry.element.hidden = true;
-      const lng = entries.reduce((sum, entry) => sum + entry.position[0], 0) / entries.length;
-      const lat = entries.reduce((sum, entry) => sum + entry.position[1], 0) / entries.length;
-      let cluster = this.clusters.get(key);
-      if (!cluster) {
-        const element = document.createElement("button");
-        element.type = "button"; element.className = "cluster-badge";
-        const marker = new maplibregl.Marker({ element, anchor: "center" }).setLngLat([lng, lat]).addTo(this.map);
-        cluster = { element, marker };
-        this.clusters.set(key, cluster);
-        element.addEventListener("click", (event) => {
-          event.stopPropagation();
-          this.map.easeTo({ center: cluster.marker.getLngLat(), zoom: Math.min(15, this.map.getZoom() + 2), duration: 450 });
-        });
-      }
-      cluster.element.textContent = String(entries.length);
-      cluster.element.setAttribute("aria-label", `${entries.length} aircraft; zoom in to separate`);
-      cluster.marker.setLngLat([lng, lat]);
-    }
-    for (const [key, cluster] of this.clusters) {
-      if (!used.has(key)) { cluster.marker.remove(); this.clusters.delete(key); }
-    }
-    for (const entry of this.markers.values()) {
-      if (entry.aircraft.hex !== this.selectedHex && entry.filterVisible) {
-        const point = this.map.project(entry.position);
-        const key = `${Math.floor(point.x / 44)}:${Math.floor(point.y / 44)}`;
-        entry.element.hidden = groups.get(key)?.length > 1;
-      }
-    }
-    if (this.selectedHex && this.markers.has(this.selectedHex)) this.markers.get(this.selectedHex).element.hidden = false;
+    this.updateTabStop();
   }
 
   addMarker(aircraft) {
     const element = document.createElement("button");
     element.type = "button";
     element.className = "plane-marker";
-    element.innerHTML = SVG_PLANE;
+    element.tabIndex = -1;
+    element.innerHTML = PLANE_SVG;
     this.describe(element, aircraft);
     element.addEventListener("click", (event) => {
       event.stopPropagation();
       this.onSelect(aircraft.hex);
     });
+    element.addEventListener("focus", () => this.setTabStop(aircraft.hex));
+    element.addEventListener("keydown", (event) => {
+      const direction = ARROWS[event.key];
+      if (!direction || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      // Move between aircraft instead of panning the map.
+      event.preventDefault(); event.stopPropagation();
+      this.focusNeighbour(aircraft.hex, direction);
+    });
     const marker = new maplibregl.Marker({ element, anchor: "center", rotationAlignment: "viewport" }).setLngLat([aircraft.lon, aircraft.lat]).addTo(this.map);
+    // MapLibre gives every marker a tab stop when it is added; only one of them should have it.
+    element.tabIndex = -1;
     this.markers.set(aircraft.hex, { marker, element, aircraft, position: [aircraft.lon, aircraft.lat] });
   }
 
   describe(element, aircraft) {
-    element.setAttribute("aria-label", `${aircraft.callsign || aircraft.hex}, aircraft`);
-    element.title = aircraft.callsign || aircraft.hex;
+    const name = aircraft.callsign || aircraft.registration || aircraft.hex;
+    const altitude = aircraft.altitude === "ground" ? "on ground"
+      : Number.isFinite(aircraft.altitude) ? `${Math.round(aircraft.altitude).toLocaleString()} ft` : "altitude unknown";
+    element.setAttribute("aria-label", `${name}, ${altitude}`);
+    element.title = `${name}, ${altitude}`;
+    element.dataset.band = altitudeBand(aircraft.altitude);
     element.style.setProperty("--heading", `${Number.isFinite(aircraft.heading) ? aircraft.heading : 0}deg`);
   }
 
@@ -146,25 +128,55 @@ export class AircraftLayer {
     this.frames.set(aircraft.hex, requestAnimationFrame(animate));
   }
 
-  setSelected(hex) {
-    this.selectedHex = hex;
-    for (const [id, entry] of this.markers) entry.element.classList.toggle("is-selected", id === hex);
-    this.renderClusters();
+  setSelected(hex) { this.selectedHex = hex; this.applyFilter(); }
+
+  // Screen positions of the aircraft that can be focused right now.
+  onScreen() {
+    const { clientWidth, clientHeight } = this.map.getContainer();
+    const visible = [];
+    for (const [hex, entry] of this.markers) {
+      if (entry.element.hidden) continue;
+      const { x, y } = this.map.project(entry.marker.getLngLat());
+      if (x >= 0 && y >= 0 && x <= clientWidth && y <= clientHeight) visible.push({ hex, x, y });
+    }
+    return visible;
   }
 
+  // Hundreds of aircraft share one tab stop; the arrow keys move between them.
+  updateTabStop() {
+    const visible = this.onScreen();
+    if (visible.some((item) => item.hex === this.tabStop)) return this.setTabStop(this.tabStop);
+    const { clientWidth, clientHeight } = this.map.getContainer();
+    const distance = (item) => Math.hypot(item.x - clientWidth / 2, item.y - clientHeight / 2);
+    this.setTabStop(visible.reduce((best, item) => !best || distance(item) < distance(best) ? item : best, null)?.hex ?? null);
+  }
+
+  setTabStop(hex) {
+    const previous = this.markers.get(this.tabStop);
+    if (previous) previous.element.tabIndex = -1;
+    this.tabStop = hex;
+    const next = this.markers.get(hex);
+    if (next) next.element.tabIndex = 0;
+  }
+
+  focusNeighbour(hex, [dx, dy]) {
+    const origin = this.map.project(this.markers.get(hex).marker.getLngLat());
+    let best = null; let bestScore = Infinity;
+    for (const item of this.onScreen()) {
+      const x = item.x - origin.x; const y = item.y - origin.y;
+      const ahead = x * dx + y * dy; const aside = Math.abs(x * dy) + Math.abs(y * dx);
+      if (item.hex === hex || ahead <= 0 || aside > ahead * 2) continue;
+      const score = ahead + aside * 2;
+      if (score < bestScore) { best = item; bestScore = score; }
+    }
+    if (best) this.focusMarker(best.hex);
+  }
+
+  focusMarker(hex) { this.markers.get(hex)?.element.focus({ preventScroll: true }); }
   get(hex) { return this.markers.get(hex)?.aircraft || null; }
-  values() { return [...this.markers.values()].map((entry) => entry.aircraft); }
 
-  focus(hex, zoom = 9) {
+  focus(hex, zoom = 9, offset = [0, 0]) {
     const item = this.get(hex);
-    if (item) this.map.flyTo({ center: [item.lon, item.lat], zoom: Math.max(this.map.getZoom(), zoom), duration: 850, essential: false });
-  }
-
-  clear() {
-    for (const entry of this.markers.values()) entry.marker.remove();
-    for (const frame of this.frames.values()) cancelAnimationFrame(frame);
-    this.frames.clear(); this.markers.clear(); this.selectedHex = null;
-    for (const cluster of this.clusters.values()) cluster.marker.remove();
-    this.clusters.clear();
+    if (item) this.map.flyTo({ center: [item.lon, item.lat], zoom: Math.max(this.map.getZoom(), zoom), offset, duration: 850, essential: false });
   }
 }

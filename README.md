@@ -10,8 +10,10 @@ AirScope is a free, ad-free, open-source aircraft map built for the web. It uses
 
 - Interactive dark worldwide map with pan, zoom, and location controls.
 - Nearby live-aircraft observations from adsb.lol.
-- Heading-aware aircraft markers with smooth position interpolation.
+- Every aircraft drawn as a plane pointing along its heading, colored by altitude, with smooth position interpolation.
 - Aircraft detail panel with callsign, ICAO24, position, altitude, speed, heading, vertical rate, squawk, registration, and position age when supplied.
+- A credited photo of the exact aircraft when Planespotters.net has one, otherwise its type (or the closest variant) in manufacturer livery, labeled as such.
+- Keyboard access to aircraft: Tab to the map markers, arrow keys to move between them, Enter to open, Escape to close.
 - Exact callsign and ICAO24 search, with registration lookup for hyphenated registrations or `reg:` queries.
 - Data freshness, rate-limit, empty-area, and connection error states.
 - Responsive layout and reduced-motion support.
@@ -27,6 +29,7 @@ Screenshots will be added after the first deployed preview.
 - HTML, CSS, and JavaScript modules; no frontend build step.
 - MapLibre GL JS for the interactive map, with the OpenFreeMap dark vector style.
 - adsb.lol public API for aircraft data.
+- Planespotters.net public photo API for aircraft photos.
 - JavaScript Cloudflare Worker proxy.
 
 The project uses MapLibre rather than Leaflet because the selected no-key OpenFreeMap vector style is designed for MapLibre. This avoids depending on a keyed commercial map service. The browser loads MapLibre from unpkg; a future deployment can pin or self-host the library if desired.
@@ -77,9 +80,11 @@ Optionally edit `worker/wrangler.toml` to set `ALLOWED_ORIGIN` to your Pages ori
 
 - **Aircraft:** [adsb.lol API](https://www.adsb.lol/docs/open-data/api), licensed by its provider under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Provider attribution and license details are shown in the app.
 - **Map:** [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://www.openmaptiles.org/), and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Attribution is shown on the map. Third-party map service terms apply.
+- **Photos:** [Planespotters.net](https://www.planespotters.net/) for exact aircraft, copyright of the credited photographers. Manufacturer-livery photos in `assets/aircraft/` come from Wikimedia Commons under the licenses in [CREDITS.md](assets/aircraft/CREDITS.md).
+- **Fonts and icons:** IBM Plex ([SIL OFL 1.1](assets/fonts/OFL.txt)) and [Lucide](https://lucide.dev/license) (ISC).
 - **Map renderer:** [MapLibre GL JS](https://maplibre.org/), distributed under its own open-source license via unpkg.
 
-The MIT license in this repository applies to AirScope application code only. It does not apply to third-party databases, map tiles, map styles, or libraries. See [docs/data-sources.md](docs/data-sources.md).
+The MIT license in this repository applies to AirScope application code only. It does not apply to third-party databases, map tiles, map styles, photos, fonts, icons, or libraries. See [docs/data-sources.md](docs/data-sources.md).
 
 ## Known limitations
 
@@ -88,8 +93,9 @@ The MIT license in this repository applies to AirScope application code only. It
 - Callsign search is exact-match. Registration search is available with `reg:` or a hyphenated registration; the provider may not have registration metadata for every aircraft.
 - ADS-B visibility depends on receiver coverage, aircraft equipment, and what is being broadcast. Missing aircraft do not imply an empty sky.
 - Aircraft can have stale positions or withheld/incomplete fields.
-- OpenFreeMap, adsb.lol, the CDN, and browser internet access are third-party dependencies; they can change or be unavailable.
-- Route history, registration enrichment beyond the live feed, and server-side aggregation are out of scope for v0.1.
+- Not every aircraft has a photo, and not every type has a manufacturer-livery photo. AirScope then shows a plain silhouette.
+- OpenFreeMap, adsb.lol, Planespotters.net, the CDN, and browser internet access are third-party dependencies; they can change or be unavailable.
+- Route history, registration enrichment beyond photos, and server-side aggregation are out of scope for v0.1.
 
 ## Contributing
 

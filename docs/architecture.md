@@ -1,15 +1,16 @@
 # AirScope architecture
 
-AirScope v0.1 is a static web application. GitHub Pages serves `index.html` and the files in `frontend/`. The browser loads MapLibre GL JS from unpkg, the dark vector style from OpenFreeMap, and live aircraft observations from adsb.lol through a Cloudflare Worker. No build step or database is required.
+AirScope v0.1 is a static web application. GitHub Pages serves `index.html` and the files in `frontend/` and `assets/`. The browser loads MapLibre GL JS from unpkg, the dark vector style from OpenFreeMap, and live aircraft observations from adsb.lol through a Cloudflare Worker. No build step or database is required.
 
 ## Data flow
 
 1. The map settles after the initial load or a pan/zoom.
 2. `frontend/js/map.js` selects a nearby-query radius from the current zoom (45–250 nautical miles).
 3. `frontend/js/api.js` requests `/v2/point/{lat}/{lon}/{radius}` and normalizes provider fields.
-4. `frontend/js/aircraft.js` creates markers once, updates their heading, interpolates position changes with `requestAnimationFrame`, and groups dense areas into clickable clusters.
+4. `frontend/js/aircraft.js` creates markers once, updates their heading and altitude color, and interpolates position changes with `requestAnimationFrame`. Every aircraft is drawn; there are no clusters.
 5. `frontend/js/ui.js` presents selection details and current data age. Missing values remain unavailable.
-6. Search calls the provider's `/v2/hex/{hex}`, `/v2/callsign/{callsign}`, or `/v2/reg/{registration}` endpoint.
+6. `frontend/js/photos.js` looks up a photo of the selected aircraft on Planespotters.net and falls back to a manufacturer-livery photo of its type from `frontend/js/type-photos.js`.
+7. Search calls the provider's `/v2/hex/{hex}`, `/v2/callsign/{callsign}`, or `/v2/reg/{registration}` endpoint.
 
 Data is refreshed on map movement and every three minutes while the page is visible. The provider's unauthenticated quota is 500 requests per day per IP. Panning and searches also make requests. This is intended for modest early use, not high-traffic global aggregation. Coverage follows receiver availability and is not complete.
 
