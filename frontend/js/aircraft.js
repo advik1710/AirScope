@@ -177,6 +177,9 @@ export class AircraftLayer {
 
   focus(hex, zoom = 9, offset = [0, 0]) {
     const item = this.get(hex);
-    if (item) this.map.flyTo({ center: [item.lon, item.lat], zoom: Math.max(this.map.getZoom(), zoom), offset, duration: 850, essential: false });
+    if (!item) return;
+    // With reduced motion, flyTo becomes a jump that ignores the offset; easeTo jumps but keeps it.
+    const move = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "easeTo" : "flyTo";
+    this.map[move]({ center: [item.lon, item.lat], zoom: Math.max(this.map.getZoom(), zoom), offset, duration: 850, essential: false });
   }
 }

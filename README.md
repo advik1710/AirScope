@@ -1,106 +1,110 @@
 # AirScope
 
-**See the skies differently.**
+[![Deploy](https://github.com/advik1710/AirScope/actions/workflows/deploy.yml/badge.svg)](https://github.com/advik1710/AirScope/actions/workflows/deploy.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-AirScope is a free, ad-free, open-source aircraft map built for the web. It uses community-reported ADS-B data and open map data, with no account required.
+**See the skies differently.** AirScope is a free, open-source map of live aircraft, built on community ADS-B data and open maps. No account, no ads, no tracking.
 
-> Aircraft coverage depends on community receiver availability. Positions and aircraft details can be missing, delayed, or unavailable. AirScope is not for navigation or safety decisions.
+**[Open AirScope](https://advik1710.github.io/AirScope/)**
+
+![AirScope showing live aircraft over Western Europe, with one aircraft's details open](docs/images/airscope-desktop.webp)
+
+> [!IMPORTANT]
+> AirScope is not for navigation or safety decisions. Coverage depends on volunteer receivers, so aircraft and details can be missing, delayed, or wrong.
 
 ## Features
 
-- Interactive dark worldwide map with pan, zoom, and location controls.
-- Nearby live-aircraft observations from adsb.lol.
-- Every aircraft drawn as a plane pointing along its heading, colored by altitude, with smooth position interpolation.
-- Aircraft detail panel with callsign, ICAO24, position, altitude, speed, heading, vertical rate, squawk, registration, and position age when supplied.
-- A credited photo of the exact aircraft when Planespotters.net has one, otherwise its type (or the closest variant) in manufacturer livery, labeled as such.
-- Keyboard access to aircraft: Tab to the map markers, arrow keys to move between them, Enter to open, Escape to close.
-- Exact callsign and ICAO24 search, with registration lookup for hyphenated registrations or `reg:` queries.
-- Data freshness, rate-limit, empty-area, and connection error states.
-- Responsive layout and reduced-motion support.
-- Cloudflare Worker proxy with short-lived response caching.
-- GitHub Pages deployment workflow.
+- **Live map.** Each aircraft received is drawn as a plane pointing along its heading and colored by altitude.
+- **Aircraft details.** Callsign, registration, type, squawk, altitude, speed, heading, vertical rate, position, and the age of that position.
+- **Photos.** A credited photo of the exact aircraft when one is available. Otherwise its type, or the closest variant, in manufacturer livery and labeled as such.
+- **Search.** Find an aircraft by callsign, registration, or ICAO24 code.
+- **Honest status.** Data age, rate limits, empty areas, and connection problems are always shown.
+- **Accessible.** Keyboard control of the map and aircraft, reduced-motion support, and a layout for phones.
 
-## Screenshots
+<img src="docs/images/airscope-phone.webp" alt="AirScope on a phone, with aircraft details in a bottom sheet" width="300">
 
-Screenshots will be added after the first deployed preview.
+## Using AirScope
 
-## Technology
+| To search by | Enter | Example |
+| --- | --- | --- |
+| Callsign | The exact callsign | `BAW593` |
+| Registration | A US registration, one with a hyphen, or `reg:` before any other | `N123AB`, `G-NEOW`, `reg:JA801A` |
+| ICAO24 code | The six-character hex code | `4077e0` |
 
-- HTML, CSS, and JavaScript modules; no frontend build step.
-- MapLibre GL JS for the interactive map, with the OpenFreeMap dark vector style.
-- adsb.lol public API for aircraft data.
-- Planespotters.net public photo API for aircraft photos.
-- JavaScript Cloudflare Worker proxy.
+| Key | Action |
+| --- | --- |
+| <kbd>Tab</kbd> | Move to the aircraft on the map |
+| Arrow keys | Move between aircraft |
+| <kbd>Enter</kbd> | Open the aircraft's details |
+| <kbd>Esc</kbd> | Close the details |
 
-The project uses MapLibre rather than Leaflet because the selected no-key OpenFreeMap vector style is designed for MapLibre. This avoids depending on a keyed commercial map service. The browser loads MapLibre from unpkg; a future deployment can pin or self-host the library if desired.
+## Run it locally
 
-## Local development
-
-Requirements: a modern browser and Node.js (or another static HTTP server).
+You need a modern browser and a current LTS release of [Node.js](https://nodejs.org/). There is nothing to install or build.
 
 ```sh
+git clone https://github.com/advik1710/AirScope.git
+cd AirScope
 npm run serve
 ```
 
-Open [http://localhost:8000](http://localhost:8000). Do not open `index.html` as a `file://` URL; JavaScript modules need an HTTP origin.
+Then open <http://localhost:8000>. Opening `index.html` directly as a file will not work, because JavaScript modules need an HTTP server.
 
-Run the built-in syntax and data-layer checks with:
+Before submitting a change, run:
 
 ```sh
-npm run check
-npm test
+npm run check   # syntax check
+npm test        # unit tests
 ```
 
-The browser loads the map from third-party services and aircraft data through a Cloudflare Worker. If your network blocks them, the app displays a degraded state. Public adsb.lol access is limited to 500 requests/day per IP without a key; refreshes, map movement, and search all consume requests.
+## How it works
 
-## Deploy to GitHub Pages
+AirScope is a static site written in plain HTML, CSS, and JavaScript modules, with [MapLibre GL JS](https://maplibre.org/) for the map. GitHub Pages hosts it, and a small Cloudflare Worker relays aircraft requests to adsb.lol.
 
-1. Create a GitHub repository and push this project to its default branch. The AirScope project files are ready; no remote was configured or pushed from this workspace.
-2. In the repository, open **Settings → Pages** and choose **GitHub Actions** as the build and deployment source.
-3. Push to `main`. The included workflow uploads the repository root and publishes it to Pages.
-4. To use your own Cloudflare Worker instead of the default one, deploy it separately (below), then open AirScope **Settings** and save the Worker URL.
+| Path | Contents |
+| --- | --- |
+| `index.html`, `frontend/` | The web app |
+| `assets/` | Fonts, icon, and manufacturer-livery photos |
+| `worker/` | The Cloudflare Worker |
+| `scripts/` | The local development server |
+| `tests/` | Unit tests |
+| `docs/` | [Architecture](docs/architecture.md) and [data sources](docs/data-sources.md) |
 
-The default static deployment needs no secrets or build configuration.
+## Deploy your own
 
-## Cloudflare Worker
+**Site.** Fork the repository, choose **GitHub Actions** as the source under **Settings > Pages**, and push to `main`. The included workflow publishes the site. It needs no secrets or build settings.
 
-adsb.lol does not send CORS headers, so browsers cannot call it directly and aircraft requests always go through a Worker. AirScope uses the project's hosted Worker by default (`DEFAULT_WORKER` in `frontend/js/api.js`); deploying your own is optional. The Worker provides a short edge cache for repeated nearby and search queries, validates requests, and adds CORS. The edge in-memory rate guard is best-effort and cannot guarantee a global quota. It does not bypass provider limits.
-
-Install Wrangler and deploy from the `worker/` directory:
+**Worker (optional).** AirScope uses the project's hosted Worker by default. To run your own:
 
 ```sh
-npm install --global wrangler
 cd worker
-wrangler deploy
+npx wrangler deploy
 ```
 
-Optionally edit `worker/wrangler.toml` to set `ALLOWED_ORIGIN` to your Pages origin (for example `https://your-name.github.io`). For a project site with a repository path, the origin is still just the scheme and host. After deployment, enter the `https://...workers.dev` URL in AirScope Settings. Worker hosting has separate Cloudflare limits and terms; check current plan details before deployment.
-
-## Data sources and licensing
-
-- **Aircraft:** [adsb.lol API](https://www.adsb.lol/docs/open-data/api), licensed by its provider under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Provider attribution and license details are shown in the app.
-- **Map:** [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://www.openmaptiles.org/), and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Attribution is shown on the map. Third-party map service terms apply.
-- **Photos:** [Planespotters.net](https://www.planespotters.net/) for exact aircraft, copyright of the credited photographers. Manufacturer-livery photos in `assets/aircraft/` come from Wikimedia Commons under the licenses in [CREDITS.md](assets/aircraft/CREDITS.md).
-- **Fonts and icons:** IBM Plex ([SIL OFL 1.1](assets/fonts/OFL.txt)) and [Lucide](https://lucide.dev/license) (ISC).
-- **Map renderer:** [MapLibre GL JS](https://maplibre.org/), distributed under its own open-source license via unpkg.
-
-The MIT license in this repository applies to AirScope application code only. It does not apply to third-party databases, map tiles, map styles, photos, fonts, icons, or libraries. See [docs/data-sources.md](docs/data-sources.md).
+Enter the resulting `https://...workers.dev` address in AirScope's settings to use it in your browser, or change `DEFAULT_WORKER` in `frontend/js/api.js` to use it for every visitor. To accept browser requests from your site only, set `ALLOWED_ORIGIN` in `worker/wrangler.toml` to its origin, such as `https://your-name.github.io`, without a path. Cloudflare's own limits and terms apply.
 
 ## Known limitations
 
-- The public API does not provide ordinary clients an unrestricted full-world aircraft snapshot. The map requests aircraft within a radius of up to 250 nautical miles around the map center.
-- The anonymous provider limit is 500 requests/day per IP. Heavy shared use may receive `429` responses.
-- Callsign search is exact-match. Registration search is available with `reg:` or a hyphenated registration; the provider may not have registration metadata for every aircraft.
-- ADS-B visibility depends on receiver coverage, aircraft equipment, and what is being broadcast. Missing aircraft do not imply an empty sky.
-- Aircraft can have stale positions or withheld/incomplete fields.
-- Not every aircraft has a photo, and not every type has a manufacturer-livery photo. AirScope then shows a plain silhouette.
-- OpenFreeMap, adsb.lol, Planespotters.net, the CDN, and browser internet access are third-party dependencies; they can change or be unavailable.
-- Route history, registration enrichment beyond photos, and server-side aggregation are out of scope for v0.1.
+- Each request covers up to 250 nautical miles around the map center, not the whole world.
+- adsb.lol allows 500 anonymous requests per day per IP address. Automatic refreshes, map movement, and searches all count toward it.
+- Callsigns must match exactly.
+- An empty map does not mean an empty sky. Aircraft appear only if they broadcast a position and a receiver picks it up.
+- Not every aircraft or type has a photo. AirScope then shows a silhouette.
+- Flight routes and history are not available.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Bug reports that include browser, screen size, and the visible connection state are especially useful. Please do not include private location details unless needed.
+Bug reports and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
-## License
+## Credits and license
 
-Application code is released under the [MIT License](LICENSE). Third-party services and data retain their own terms and licenses.
+| Source | Used for | Terms |
+| --- | --- | --- |
+| [adsb.lol](https://www.adsb.lol/docs/open-data/api) | Aircraft data | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://www.openmaptiles.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright) | Map | Provider terms; map data © OpenStreetMap contributors, ODbL |
+| [Planespotters.net](https://www.planespotters.net/) | Photos of exact aircraft | Copyright of each credited photographer |
+| [Wikimedia Commons](https://commons.wikimedia.org/) | Manufacturer-livery photos | [Listed per photo](assets/aircraft/CREDITS.md) |
+| [IBM Plex](https://github.com/IBM/plex) | Fonts | [SIL OFL 1.1](assets/fonts/OFL.txt) |
+| [Lucide](https://lucide.dev/) | Icons | [ISC](https://lucide.dev/license) |
+
+AirScope's own code is released under the [MIT License](LICENSE). That license does not cover the third-party data, maps, photos, fonts, icons, or libraries above. The screenshots include manufacturer-livery photos, credited in the image. See [data sources](docs/data-sources.md) for details.

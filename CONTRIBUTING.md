@@ -1,21 +1,30 @@
 # Contributing to AirScope
 
-Thanks for helping improve AirScope. Keep changes lightweight, accessible, and clear about data limitations.
+Thanks for helping improve AirScope. Changes should stay lightweight, accessible, and clear about the limits of the data.
 
-## Getting started
+## Report a problem
 
-1. Fork the repository and create a focused branch.
-2. Serve the repository root over HTTP, for example with `python -m http.server 8000`.
-3. Open `http://localhost:8000` in a modern browser. A `file://` URL will not load JavaScript modules correctly.
-4. Keep API checks modest. The public adsb.lol service documents a 500 request/day unauthenticated limit per IP; avoid rapid polling or automated load checks.
+[Open an issue](https://github.com/advik1710/AirScope/issues/new/choose) with your browser, screen size, what you expected, and the status shown at the top of the page, such as "Live data" or "Rate limited". Leave out your location unless it matters to the problem.
+
+## Set up
+
+1. Fork the repository and create a branch for one focused change.
+2. Run `npm run serve` and open <http://localhost:8000>. There are no packages to install.
+3. Run `npm run check` and `npm test` before you open a pull request. If you add a JavaScript file, add it to the `check` script in `package.json`.
+
+adsb.lol allows 500 anonymous requests per day per IP address, so avoid rapid polling and automated load tests.
+
+## Guidelines
+
+- **Data.** Never invent aircraft or present old positions as live. Show missing values as missing.
+- **Attribution.** Keep every data, map, and photo credit visible in the app and up to date in the docs.
+- **Privacy.** Do not add tracking, ads, or secrets. Document any new service that visitors' browsers contact.
+- **Dependencies.** Avoid new ones unless there is a clear need.
+- **Accessibility.** Check keyboard use, small screens, and `prefers-reduced-motion`.
+- **Photos.** Bundled photos must be openly licensed and show a manufacturer livery with no airline titles. Follow [the steps for adding one](docs/data-sources.md#adding-a-bundled-photo).
 
 ## Pull requests
 
-- Describe the user-visible change and how you checked it.
-- Keep API sources and map services attributable in the UI and docs.
-- Do not add fabricated aircraft or present stale data as live.
-- Do not add secrets, tracking, ads, or unnecessary dependencies.
-- Respect `prefers-reduced-motion`, keyboard input, and small screens.
-- Do not assume third-party data or map assets use the app's MIT license.
+Describe what changes for the user and how you checked it. Add a screenshot for visual changes.
 
-By contributing, you agree that your contribution is provided under the repository's MIT license, unless stated otherwise.
+By contributing, you agree to release your work under the repository's [MIT License](LICENSE), unless you state otherwise. Third-party material keeps its own license.

@@ -1,29 +1,59 @@
-# AirScope architecture
+# Architecture
 
-AirScope v0.1 is a static web application. GitHub Pages serves `index.html` and the files in `frontend/` and `assets/`. The browser loads MapLibre GL JS from unpkg, the dark vector style from OpenFreeMap, and live aircraft observations from adsb.lol through a Cloudflare Worker. No build step or database is required.
+AirScope is a static web app with no build step, database, or user accounts. The browser talks to four services:
+
+```mermaid
+flowchart LR
+  B[Browser] -->|site files| G[GitHub Pages]
+  B -->|aircraft requests| W[Cloudflare Worker]
+  W --> A[adsb.lol]
+  B -->|map style and tiles| O[OpenFreeMap]
+  B -->|photo lookup| P[Planespotters.net]
+```
+
+MapLibre GL JS is loaded from the unpkg CDN.
+
+## Frontend modules
+
+All modules are in `frontend/js/`.
+
+| Module | Responsibility |
+| --- | --- |
+| `app.js` | Connects the modules; handles refreshes, selection, and dialogs |
+| `api.js` | Sends aircraft requests and normalizes the responses |
+| `map.js` | Creates the map, adjusts its colors, and picks the query radius |
+| `aircraft.js` | Draws and moves aircraft markers; handles filters and arrow keys |
+| `search.js` | Runs searches and lists the results |
+| `ui.js` | Updates the details panel, status, and messages |
+| `photos.js` | Finds and shows a photo of the selected aircraft |
+| `type-photos.js` | Maps aircraft types to the bundled photos |
+| `icons.js` | Holds the shared plane shape |
 
 ## Data flow
 
-1. The map settles after the initial load or a pan/zoom.
-2. `frontend/js/map.js` selects a nearby-query radius from the current zoom (45–250 nautical miles).
-3. `frontend/js/api.js` requests `/v2/point/{lat}/{lon}/{radius}` and normalizes provider fields.
-4. `frontend/js/aircraft.js` creates markers once, updates their heading and altitude color, and interpolates position changes with `requestAnimationFrame`. Every aircraft is drawn; there are no clusters.
-5. `frontend/js/ui.js` presents selection details and current data age. Missing values remain unavailable.
-6. `frontend/js/photos.js` looks up a photo of the selected aircraft on Planespotters.net and falls back to a manufacturer-livery photo of its type from `frontend/js/type-photos.js`.
-7. Search calls the provider's `/v2/hex/{hex}`, `/v2/callsign/{callsign}`, or `/v2/reg/{registration}` endpoint.
+1. When the map settles after loading or moving, `map.js` picks a radius of 45 to 250 nautical miles from the zoom level.
+2. `api.js` requests `/v2/point/{lat}/{lon}/{radius}` through the Worker and normalizes the fields. Missing values stay missing.
+3. `aircraft.js` adds, updates, or removes markers and animates position changes. Every aircraft is drawn, without clustering. Positions older than five minutes are dimmed.
+4. Selecting an aircraft fills the details panel. `photos.js` then looks for a photo by registration, or by ICAO24 code if there is no registration, and falls back to a bundled photo of the type.
+5. The data refreshes every three minutes while the page is visible, and whenever the map moves.
 
-Data is refreshed on map movement and every three minutes while the page is visible. The provider's unauthenticated quota is 500 requests per day per IP. Panning and searches also make requests. This is intended for modest early use, not high-traffic global aggregation. Coverage follows receiver availability and is not complete.
+Search uses the `/v2/hex/`, `/v2/callsign/`, and `/v2/reg/` endpoints.
 
 ## Cloudflare Worker
 
-The Worker in `worker/` is a same-origin-independent proxy. It only forwards the supported adsb.lol endpoints, validates path values, adds CORS, caches successful queries briefly, and applies a best-effort per-IP request guard within each Worker isolate. Its in-memory rate guard is not globally coordinated; the edge cache reduces duplicate upstream fetches but is not a quota guarantee. Do not treat it as a security boundary or provider quota bypass.
+adsb.lol sends no CORS headers, so browsers cannot call it directly. The Worker in `worker/` passes requests on and:
 
-adsb.lol sends no CORS headers, so the browser cannot contact it directly. Requests use the default AirScope Worker unless the user sets their own Worker URL in Settings; that value stays in local browser storage. The client spaces requests 1.1 seconds apart to stay within the Worker's per-IP guard.
+- accepts only the supported endpoints and validates their values
+- adds CORS headers, limited to one origin if `ALLOWED_ORIGIN` is set
+- caches successful responses for 30 seconds
+- allows one uncached request per second from each IP address
 
-## Deliberate v0.1 limits
+The request limit is held in memory by each Worker instance, so it is best effort. It is not a security boundary, and it does not raise or bypass the provider's quota. The app spaces its requests 1.1 seconds apart to stay within it.
 
-- The public API does not give ordinary anonymous clients an unrestricted complete worldwide snapshot. Each map query covers a point-centered radius up to 250 nautical miles.
-- Callsign lookup uses the provider's exact-match endpoint; partial matching is not included. Registration search accepts a `reg:` prefix or a hyphenated registration.
-- Positions may be missing, stale, or suppressed. AirScope dims stale markers and shows the reported position age. It is not a navigation or safety system.
-- MapLibre GL JS is used with OpenFreeMap because OpenFreeMap's current public map service exposes vector styles for MapLibre. This replaces the requested Leaflet map library while avoiding a keyed tile service.
-- There is no user account, persistent history, database, or server-side aircraft aggregation.
+Visitors can enter their own Worker address in Settings. It is kept in the browser's local storage.
+
+## Design decisions
+
+- **MapLibre with OpenFreeMap.** OpenFreeMap serves vector styles made for MapLibre and needs no API key.
+- **Markers as HTML buttons.** Aircraft stay reachable by keyboard and still appear if the map tiles fail to load.
+- **Area queries.** The public API offers no unrestricted worldwide snapshot to anonymous clients, so each query covers the area around the map center.
