@@ -1,6 +1,9 @@
-const PROVIDER = "https://api.adsb.lol";
+// adsb.lol sends no CORS headers, so browser requests always go through a Worker.
 const DEFAULT_WORKER = "https://airscope-api.advikalok17.workers.dev";
 const REQUEST_TIMEOUT_MS = 12000;
+// The Worker answers 429 to uncached requests from one IP less than a second apart.
+const REQUEST_SPACING_MS = 1100;
+let nextRequestAt = 0;
 
 export class ApiError extends Error {
   constructor(message, status = 0, retryAfter = null) {
@@ -11,8 +14,8 @@ export class ApiError extends Error {
   }
 }
 
-export function getWorkerUrl() {
-  return localStorage.getItem("airscope-worker-url") || DEFAULT_WORKER;
+export function getCustomWorkerUrl() {
+  return localStorage.getItem("airscope-worker-url") || "";
 }
 
 export function setWorkerUrl(value) {
@@ -23,14 +26,31 @@ export function setWorkerUrl(value) {
 }
 
 function endpoint(path) {
-  const worker = getWorkerUrl();
-  return worker ? `${worker}/api${path}` : `${PROVIDER}${path}`;
+  return `${getCustomWorkerUrl() || DEFAULT_WORKER}/api${path}`;
+}
+
+function abortError() { return new DOMException("The request was cancelled.", "AbortError"); }
+
+function delay(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const onAbort = () => { clearTimeout(timer); reject(abortError()); };
+    const timer = setTimeout(() => { signal?.removeEventListener("abort", onAbort); resolve(); }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+async function waitForTurn(signal) {
+  if (signal?.aborted) throw abortError();
+  while (Date.now() < nextRequestAt) await delay(nextRequestAt - Date.now(), signal);
+  nextRequestAt = Date.now() + REQUEST_SPACING_MS;
 }
 
 async function request(path, signal) {
+  await waitForTurn(signal);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  if (signal) signal.addEventListener("abort", () => controller.abort(), { once: true });
+  const onAbort = () => controller.abort();
+  signal?.addEventListener("abort", onAbort, { once: true });
   try {
     const response = await fetch(endpoint(path), { headers: { Accept: "application/json" }, signal: controller.signal, cache: "no-store" });
     if (!response.ok) {
@@ -42,11 +62,13 @@ async function request(path, signal) {
     }
     return await response.json();
   } catch (error) {
+    if (signal?.aborted) throw abortError();
     if (error instanceof ApiError) throw error;
     if (error.name === "AbortError") throw new ApiError("The request timed out. Check your connection and try again.");
     throw new ApiError("Could not reach the aircraft data source. Check your connection or try again shortly.");
   } finally {
     clearTimeout(timeout);
+    signal?.removeEventListener("abort", onAbort);
   }
 }
 
@@ -60,18 +82,18 @@ export async function searchAircraft(query, signal) {
   let value = query.trim();
   const explicitRegistration = /^reg:\s*/i.test(value);
   if (explicitRegistration) value = value.replace(/^reg:\s*/i, "").trim();
-  if (/^[0-9a-f]{6}$/i.test(value)) return normalizeResponse(await request(`/v2/hex/${encodeURIComponent(value.toLowerCase())}`, signal));
+  if (!explicitRegistration && /^[0-9a-f]{6}$/i.test(value)) return normalizeResponse(await request(`/v2/hex/${encodeURIComponent(value.toLowerCase())}`, signal));
   const clean = value.replace(/[^a-z0-9 -]/gi, "").trim().toUpperCase();
   if (!clean) return { aircraft: [], total: 0 };
   if (explicitRegistration || clean.includes("-")) return normalizeResponse(await request(`/v2/reg/${encodeURIComponent(clean)}`, signal));
   const callsignResult = normalizeResponse(await request(`/v2/callsign/${encodeURIComponent(clean)}`, signal));
-  if (callsignResult.aircraft.length || !/^N\d{1,5}[A-Z]?$/i.test(clean)) return callsignResult;
+  if (callsignResult.aircraft.length || !/^N[1-9]\d{0,4}[A-Z]{0,2}$/.test(clean)) return callsignResult;
   return normalizeResponse(await request(`/v2/reg/${encodeURIComponent(clean)}`, signal));
 }
 
 export function normalizeResponse(payload) {
   const records = Array.isArray(payload?.ac) ? payload.ac : [];
-  const aircraft = records.filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lon) && Number.isFinite(item.lat) && Number.isFinite(item.lon)).map((item) => ({
+  const aircraft = records.filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lon)).map((item) => ({
     hex: String(item.hex || "").trim().toLowerCase(),
     callsign: String(item.flight || "").trim(),
     registration: item.r ? String(item.r).trim() : "",

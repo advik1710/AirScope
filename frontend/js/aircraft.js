@@ -51,7 +51,7 @@ export class AircraftLayer {
   renderClusters() {
     const active = [...this.markers.values()].filter((entry) => entry.filterVisible && entry.aircraft.hex !== this.selectedHex);
     if (active.length <= 80) {
-      for (const entry of this.markers.values()) entry.element.hidden = !entry.filterVisible;
+      for (const [hex, entry] of this.markers) entry.element.hidden = !entry.filterVisible && hex !== this.selectedHex;
       for (const cluster of this.clusters.values()) cluster.marker.remove();
       this.clusters.clear();
       return;
@@ -77,7 +77,10 @@ export class AircraftLayer {
         const marker = new maplibregl.Marker({ element, anchor: "center" }).setLngLat([lng, lat]).addTo(this.map);
         cluster = { element, marker };
         this.clusters.set(key, cluster);
-        element.addEventListener("click", () => this.map.easeTo({ center: cluster.marker.getLngLat(), zoom: Math.min(15, this.map.getZoom() + 2), duration: 450 }));
+        element.addEventListener("click", (event) => {
+          event.stopPropagation();
+          this.map.easeTo({ center: cluster.marker.getLngLat(), zoom: Math.min(15, this.map.getZoom() + 2), duration: 450 });
+        });
       }
       cluster.element.textContent = String(entries.length);
       cluster.element.setAttribute("aria-label", `${entries.length} aircraft; zoom in to separate`);
@@ -100,10 +103,8 @@ export class AircraftLayer {
     const element = document.createElement("button");
     element.type = "button";
     element.className = "plane-marker";
-    element.setAttribute("aria-label", `${aircraft.callsign || aircraft.hex}, aircraft`);
-    element.title = aircraft.callsign || aircraft.hex;
     element.innerHTML = SVG_PLANE;
-    element.style.setProperty("--heading", `${Number.isFinite(aircraft.heading) ? aircraft.heading : 0}deg`);
+    this.describe(element, aircraft);
     element.addEventListener("click", (event) => {
       event.stopPropagation();
       this.onSelect(aircraft.hex);
@@ -112,19 +113,33 @@ export class AircraftLayer {
     this.markers.set(aircraft.hex, { marker, element, aircraft, position: [aircraft.lon, aircraft.lat] });
   }
 
+  describe(element, aircraft) {
+    element.setAttribute("aria-label", `${aircraft.callsign || aircraft.hex}, aircraft`);
+    element.title = aircraft.callsign || aircraft.hex;
+    element.style.setProperty("--heading", `${Number.isFinite(aircraft.heading) ? aircraft.heading : 0}deg`);
+  }
+
   moveMarker(entry, aircraft) {
     const from = entry.position;
     const to = [aircraft.lon, aircraft.lat];
     const deltaLon = ((to[0] - from[0] + 540) % 360) - 180;
     const start = performance.now();
     cancelAnimationFrame(this.frames.get(aircraft.hex));
-    entry.element.style.setProperty("--heading", `${Number.isFinite(aircraft.heading) ? aircraft.heading : 0}deg`);
+    this.describe(entry.element, aircraft);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      entry.position = to;
+      entry.marker.setLngLat(to);
+      this.frames.delete(aircraft.hex);
+      return;
+    }
     const animate = (time) => {
-      const progress = Math.min(1, (time - start) / MOVE_DURATION);
+      const progress = Math.max(0, Math.min(1, (time - start) / MOVE_DURATION));
       const eased = 1 - Math.pow(1 - progress, 3);
       const lng = from[0] + deltaLon * eased;
       const lat = from[1] + (to[1] - from[1]) * eased;
-      entry.marker.setLngLat([lng, lat]);
+      // Keep the current position so an interrupted move continues from where it is drawn.
+      entry.position = [lng, lat];
+      entry.marker.setLngLat(entry.position);
       if (progress < 1) this.frames.set(aircraft.hex, requestAnimationFrame(animate));
       else { entry.position = to; this.frames.delete(aircraft.hex); }
     };

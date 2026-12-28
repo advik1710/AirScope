@@ -1,4 +1,4 @@
-import { fetchNearby, getWorkerUrl, setWorkerUrl, ApiError } from "./api.js";
+import { fetchNearby, getCustomWorkerUrl, setWorkerUrl, ApiError } from "./api.js";
 import { AircraftLayer } from "./aircraft.js";
 import { createMap, pointRadiusForZoom } from "./map.js";
 import { AircraftSearch } from "./search.js";
@@ -8,6 +8,7 @@ const REFRESH_MS = 180_000;
 const $ = (selector) => document.querySelector(selector);
 let map; let layer; let selected = null; let lastSuccessfulAt = 0; let latest = []; let pinnedAircraft = null;
 let moveTimer; let requestController; let requestSequence = 0; let toastErrorAt = 0;
+let nextRefreshAt = 0; let refreshTimer;
 
 try {
   await waitForMapLibre();
@@ -22,9 +23,9 @@ map = createMap("map", () => {
   moveTimer = setTimeout(() => refreshNearby(), 700);
 });
 layer = new AircraftLayer(map, { onSelect: selectAircraft });
-map.on("load", () => refreshNearby());
-setInterval(() => { if (!document.hidden) refreshNearby(); }, REFRESH_MS);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastSuccessfulAt > REFRESH_MS) refreshNearby(); });
+// Aircraft markers do not depend on the map style, so a slow or blocked tile server must not hold them back.
+refreshNearby();
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() >= nextRefreshAt) refreshNearby(); });
 
 new AircraftSearch({ input: $("#search-input"), results: $("#search-results"), clearButton: $("#clear-search"), onChoose: chooseSearchResult });
 document.querySelectorAll(".filter-chip").forEach((button) => button.addEventListener("click", () => {
@@ -34,7 +35,7 @@ document.querySelectorAll(".filter-chip").forEach((button) => button.addEventLis
 
 $("#zoom-in").addEventListener("click", () => map.zoomIn({ duration: 300 }));
 $("#zoom-out").addEventListener("click", () => map.zoomOut({ duration: 300 }));
-$("#close-panel").addEventListener("click", () => { selected = null; layer.setSelected(null); ui.details(null); });
+$("#close-panel").addEventListener("click", clearSelection);
 $("#recenter-button").addEventListener("click", () => { if (selected) layer.focus(selected.hex); });
 $("#copy-hex").addEventListener("click", async () => {
   if (!selected?.hex) return;
@@ -45,17 +46,17 @@ $("#locate-button").addEventListener("click", () => {
   if (!navigator.geolocation) return ui.toast("Location is not available in this browser.");
   navigator.geolocation.getCurrentPosition(({ coords }) => map.flyTo({ center: [coords.longitude, coords.latitude], zoom: 7, duration: 900 }), () => ui.toast("Location permission was unavailable."), { enableHighAccuracy: false, timeout: 9000 });
 });
-map.on("click", () => { if (selected) { selected = null; layer.setSelected(null); ui.details(null); } });
+map.on("click", () => { if (selected) clearSelection(); });
 $("#about-button").addEventListener("click", showAbout);
 $("#data-sources-button").addEventListener("click", showSources);
 $("#settings-button").addEventListener("click", showSettings);
 $("#info-dialog").addEventListener("click", (event) => { if (event.target === $("#info-dialog")) $("#info-dialog").close(); });
 
 async function refreshNearby() {
-  if (!map?.isStyleLoaded()) return;
   requestController?.abort(); requestController = new AbortController();
   const sequence = ++requestSequence;
-  const center = map.getCenter();
+  scheduleRefresh();
+  const center = map.getCenter().wrap();
   const radius = pointRadiusForZoom(map.getZoom());
   ui.connection("Updating", "warning");
   if (!latest.length) ui.status("Finding aircraft nearby");
@@ -65,17 +66,17 @@ async function refreshNearby() {
     latest = result.aircraft;
     layer.update(mergePinned(latest));
     if (selected) {
-      selected = layer.get(selected.hex);
-      if (selected) ui.details(selected);
+      const updated = layer.get(selected.hex);
+      if (updated) { selected = updated; ui.details(selected); }
+      else clearSelection();
     }
     lastSuccessfulAt = Date.now();
     ui.count(latest.length);
     ui.status(latest.length ? "Aircraft positions received" : "No recent positions in this area", false);
     ui.connection("Live data", "live");
     updateFreshness();
-    scheduleRefreshLabel();
   } catch (error) {
-    if (error.name === "AbortError") return;
+    if (error.name === "AbortError" || sequence !== requestSequence) return;
     ui.connection(error.status === 429 ? "Rate limited" : "Connection issue", error.status === 429 ? "warning" : "offline");
     ui.status(error.message, true);
     ui.freshness(lastSuccessfulAt ? `Last update ${formatAge((Date.now() - lastSuccessfulAt) / 1000)}` : "Waiting for data connection", true);
@@ -87,19 +88,26 @@ async function refreshNearby() {
 
 function mergePinned(records) {
   if (!pinnedAircraft) return records;
-  const found = records.find((item) => item.hex === pinnedAircraft.hex);
-  if (found) { pinnedAircraft = found; return records; }
-  return [...records, pinnedAircraft];
+  const { aircraft, at } = pinnedAircraft;
+  const found = records.find((item) => item.hex === aircraft.hex);
+  if (found) { pinnedAircraft = { aircraft: found, at: Date.now() }; return records; }
+  // No newer report: keep showing it, but let its position age grow.
+  return [...records, { ...aircraft, seen: aircraft.seen == null ? null : aircraft.seen + (Date.now() - at) / 1000 }];
+}
+
+function clearSelection() {
+  selected = null; pinnedAircraft = null; layer.setSelected(null); ui.details(null);
 }
 
 function selectAircraft(hex) {
   const aircraft = layer.get(hex);
   if (!aircraft) return;
+  if (pinnedAircraft?.aircraft.hex !== hex) pinnedAircraft = null;
   selected = aircraft; layer.setSelected(hex); ui.details(aircraft);
 }
 
 function chooseSearchResult(aircraft) {
-  pinnedAircraft = aircraft;
+  pinnedAircraft = { aircraft, at: Date.now() };
   layer.update(mergePinned(latest));
   selectAircraft(aircraft.hex);
   layer.focus(aircraft.hex, 8);
@@ -112,14 +120,17 @@ function updateFreshness() {
   else ui.freshness(`Position ${formatAge(newest)}`, newest > 180);
 }
 
-function scheduleRefreshLabel() {
-  const target = lastSuccessfulAt + REFRESH_MS;
-  const update = () => {
-    const seconds = Math.max(0, Math.ceil((target - Date.now()) / 1000));
+// One timer drives both the countdown and the refresh, so the label always matches what happens.
+function scheduleRefresh() {
+  nextRefreshAt = Date.now() + REFRESH_MS;
+  clearTimeout(refreshTimer);
+  const tick = () => {
+    const seconds = Math.max(0, Math.ceil((nextRefreshAt - Date.now()) / 1000));
     $("#next-update").textContent = seconds ? `Refresh in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "Refreshing";
-    if (seconds > 0) setTimeout(update, 1000);
+    if (seconds) refreshTimer = setTimeout(tick, 1000);
+    else if (!document.hidden) refreshNearby();
   };
-  update();
+  tick();
 }
 
 function showAbout() {
@@ -127,12 +138,12 @@ function showAbout() {
 }
 
 function showSources() {
-  ui.dialog({ eyebrow: "DATA & SOURCES", title: "Built on open data.", content: `<p><strong>Aircraft data</strong><br><a href="https://www.adsb.lol/docs/open-data/api" target="_blank" rel="noreferrer">adsb.lol API</a> · ADS-B/Mode S reports gathered by volunteer receivers. Public aircraft data is licensed under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">Open Database License (ODbL) 1.0</a>. Requests from this app go directly to the provider unless you configure a Worker.</p><p><strong>Map</strong><br><a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> · map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Map style and hosting terms are set by their respective providers.</p><p class="notice">The public adsb.lol API allows 500 unauthenticated requests per day per IP. AirScope refreshes automatically every 3 minutes, but manual panning and search also make requests. Your provider may throttle usage. Coverage varies with receiver availability and is not complete worldwide.</p>` });
+  ui.dialog({ eyebrow: "DATA & SOURCES", title: "Built on open data.", content: `<p><strong>Aircraft data</strong><br><a href="https://www.adsb.lol/docs/open-data/api" target="_blank" rel="noreferrer">adsb.lol API</a> · ADS-B/Mode S reports gathered by volunteer receivers. Public aircraft data is licensed under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">Open Database License (ODbL) 1.0</a>. Requests from this app go through a Cloudflare Worker, because the provider does not accept direct requests from browsers.</p><p><strong>Map</strong><br><a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> · map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Map style and hosting terms are set by their respective providers.</p><p class="notice">The public adsb.lol API allows 500 unauthenticated requests per day per IP. AirScope refreshes automatically every 3 minutes, but manual panning and search also make requests. Your provider may throttle usage. Coverage varies with receiver availability and is not complete worldwide.</p>` });
 }
 
 function showSettings() {
-  const current = getWorkerUrl();
-  ui.dialog({ eyebrow: "SETTINGS", title: "Connection preferences.", content: `<p>Optionally route aircraft requests through your own Cloudflare Worker to share short-lived cached responses across visitors. Leave blank to use adsb.lol directly.</p><div class="settings-field"><label for="worker-url">CLOUDFLARE WORKER URL</label><input id="worker-url" type="url" placeholder="https://airscope-api.example.workers.dev" value="${escapeAttr(current)}" autocomplete="url"></div><button id="save-worker" class="dialog-action" type="button">Save connection</button><p>Worker setup instructions are in the repository README. No provider key or login is stored by AirScope.</p>` });
+  const current = getCustomWorkerUrl();
+  ui.dialog({ eyebrow: "SETTINGS", title: "Connection preferences.", content: `<p>Optionally route aircraft requests through your own Cloudflare Worker to share short-lived cached responses across visitors. Leave blank to use the default AirScope Worker.</p><div class="settings-field"><label for="worker-url">CLOUDFLARE WORKER URL</label><input id="worker-url" type="url" placeholder="https://airscope-api.example.workers.dev" value="${escapeAttr(current)}" autocomplete="url"></div><button id="save-worker" class="dialog-action" type="button">Save connection</button><p>Worker setup instructions are in the repository README. No provider key or login is stored by AirScope.</p>` });
   $("#save-worker").addEventListener("click", () => {
     try { setWorkerUrl($("#worker-url").value); $("#info-dialog").close(); ui.toast("Connection preference saved"); refreshNearby(); }
     catch (error) { ui.toast(error.message); }

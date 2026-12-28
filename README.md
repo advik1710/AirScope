@@ -15,7 +15,7 @@ AirScope is a free, ad-free, open-source aircraft map built for the web. It uses
 - Exact callsign and ICAO24 search, with registration lookup for hyphenated registrations or `reg:` queries.
 - Data freshness, rate-limit, empty-area, and connection error states.
 - Responsive layout and reduced-motion support.
-- Optional Cloudflare Worker for short-lived response caching.
+- Cloudflare Worker proxy with short-lived response caching.
 - GitHub Pages deployment workflow.
 
 ## Screenshots
@@ -27,7 +27,7 @@ Screenshots will be added after the first deployed preview.
 - HTML, CSS, and JavaScript modules; no frontend build step.
 - MapLibre GL JS for the interactive map, with the OpenFreeMap dark vector style.
 - adsb.lol public API for aircraft data.
-- Optional JavaScript Cloudflare Worker middleware.
+- JavaScript Cloudflare Worker proxy.
 
 The project uses MapLibre rather than Leaflet because the selected no-key OpenFreeMap vector style is designed for MapLibre. This avoids depending on a keyed commercial map service. The browser loads MapLibre from unpkg; a future deployment can pin or self-host the library if desired.
 
@@ -48,20 +48,20 @@ npm run check
 npm test
 ```
 
-The application calls third-party map and data services from the browser. If your network blocks them, the app displays a degraded state. Public adsb.lol access is limited to 500 requests/day per IP without a key; refreshes, map movement, and search all consume requests.
+The browser loads the map from third-party services and aircraft data through a Cloudflare Worker. If your network blocks them, the app displays a degraded state. Public adsb.lol access is limited to 500 requests/day per IP without a key; refreshes, map movement, and search all consume requests.
 
 ## Deploy to GitHub Pages
 
 1. Create a GitHub repository and push this project to its default branch. The AirScope project files are ready; no remote was configured or pushed from this workspace.
 2. In the repository, open **Settings → Pages** and choose **GitHub Actions** as the build and deployment source.
 3. Push to `main`. The included workflow uploads the repository root and publishes it to Pages.
-4. If using a Cloudflare Worker, deploy it separately (below), then open AirScope **Settings** and save the Worker URL.
+4. To use your own Cloudflare Worker instead of the default one, deploy it separately (below), then open AirScope **Settings** and save the Worker URL.
 
 The default static deployment needs no secrets or build configuration.
 
-## Optional Cloudflare Worker
+## Cloudflare Worker
 
-The Worker is not required for local development or Pages hosting. It provides a short edge cache for repeated nearby and search queries, validates requests, and adds CORS. The edge in-memory rate guard is best-effort and cannot guarantee a global quota. It does not bypass provider limits.
+adsb.lol does not send CORS headers, so browsers cannot call it directly and aircraft requests always go through a Worker. AirScope uses the project's hosted Worker by default (`DEFAULT_WORKER` in `frontend/js/api.js`); deploying your own is optional. The Worker provides a short edge cache for repeated nearby and search queries, validates requests, and adds CORS. The edge in-memory rate guard is best-effort and cannot guarantee a global quota. It does not bypass provider limits.
 
 Install Wrangler and deploy from the `worker/` directory:
 
