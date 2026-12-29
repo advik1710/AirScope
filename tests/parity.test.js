@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+
+// The website and the Windows app are separate programs. These checks fail when only one of them changes.
+const root = new URL("../", import.meta.url);
+const read = path => readFile(new URL(path, root), "utf8");
+const join = async (folder, end) => (await Promise.all((await readdir(new URL(folder, root))).filter(name => name.endsWith(end)).map(name => read(folder + name)))).join("\n");
+const web = (await join("frontend/js/", ".js")) + await read("index.html");
+const app = await join("desktop/src/", ".rs");
+
+const SHARED = [
+  "Callsign, registration or ICAO24",
+  "aircraft in this area",
+  "Finding aircraft nearby",
+  "No recent positions in this area",
+  "Waiting for data connection",
+  "Live data", "Updating", "Rate limited", "Connection issue",
+  "The data source is rate limiting requests. Please wait before trying again.",
+  "Coverage depends on community receivers",
+  "Map images are not loading",
+  "Zoom in", "Zoom out", "Go to my location", "Reset the view",
+  "Location permission was unavailable.",
+  "No aircraft found", "Callsigns must match exactly. You can also try a six-character ICAO24 code, or put",
+  "is no longer reported",
+  "Center on aircraft", "Copy raw data",
+  "Looking for a photo", "No photo available", "Planespotters.net",
+  "AirScope is a free, ad-free, open-source view of aircraft positions reported by a global community of radio receivers.",
+  "Coverage is not complete or guaranteed.",
+  "Arrow keys move the map, + and − zoom, and Home resets the view.",
+  "Interface icons are from Lucide, under the ISC license.",
+  "There is no account and no tracking.",
+  "You can send aircraft requests through your own Cloudflare Worker. Leave this blank to use the default connection.",
+  "Cloudflare Worker URL", "Save connection", "Connection preference saved", "Use an HTTPS Worker URL."
+];
+
+test("the website and the Windows app use the same wording", () => {
+  for (const text of SHARED) {
+    assert.ok(web.includes(text), `website is missing: ${text}`);
+    assert.ok(app.includes(text), `Windows app is missing: ${text}`);
+  }
+});
+
+test("the website and the Windows app share timing and the starting view", () => {
+  const number = (source, pattern) => {
+    const found = source.match(pattern);
+    assert.ok(found, `not found: ${pattern}`);
+    return Number(found[1].replaceAll("_", ""));
+  };
+  assert.equal(number(web, /REFRESH_MS = ([\d_]+)/), number(app, /REFRESH: Duration = Duration::from_secs\((\d+)\)/) * 1000);
+  const home = web.match(/HOME = \{ center: \[([\d.]+), ([\d.]+)\], zoom: ([\d.]+)/).slice(1).map(Number);
+  const appHome = app.match(/HOME: \(f64, f64, f64\) = \(([\d.]+), ([\d.]+), ([\d.]+)\)/).slice(1).map(Number);
+  assert.deepEqual([home[1], home[0], home[2]], appHome);
+});

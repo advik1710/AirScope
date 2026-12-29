@@ -4,6 +4,7 @@ const REQUEST_TIMEOUT_MS = 12000;
 // The Worker answers 429 to uncached requests from one IP less than a second apart.
 const REQUEST_SPACING_MS = 1100;
 let nextRequestAt = 0;
+let pausedUntil = 0;
 
 export class ApiError extends Error {
   constructor(message, status = 0, retryAfter = null) {
@@ -23,6 +24,8 @@ export function setWorkerUrl(value) {
   if (clean && !/^https:\/\//i.test(clean)) throw new Error("Use an HTTPS Worker URL.");
   if (clean) localStorage.setItem("airscope-worker-url", clean);
   else localStorage.removeItem("airscope-worker-url");
+  // The pause belonged to the previous connection.
+  pausedUntil = 0;
 }
 
 function endpoint(path) {
@@ -45,8 +48,14 @@ async function waitForTurn(signal) {
   nextRequestAt = Date.now() + REQUEST_SPACING_MS;
 }
 
+function rateLimited(seconds) {
+  return new ApiError("The data source is rate limiting requests. Please wait before trying again.", 429, seconds);
+}
+
 async function request(path, signal) {
   await waitForTurn(signal);
+  // Asking again during a rate limit only prolongs it.
+  if (Date.now() < pausedUntil) throw rateLimited(Math.ceil((pausedUntil - Date.now()) / 1000));
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   const onAbort = () => controller.abort();
@@ -54,8 +63,12 @@ async function request(path, signal) {
   try {
     const response = await fetch(endpoint(path), { headers: { Accept: "application/json" }, signal: controller.signal, cache: "no-store" });
     if (!response.ok) {
-      const retry = Number(response.headers.get("Retry-After"));
-      if (response.status === 429) throw new ApiError("The data source is rate limiting requests. Please wait before trying again.", 429, retry || 60);
+      if (response.status === 429) {
+        const retry = Number(response.headers.get("Retry-After"));
+        const seconds = retry > 0 ? retry : 60;
+        pausedUntil = Date.now() + seconds * 1000;
+        throw rateLimited(seconds);
+      }
       if (response.status === 404) return { ac: [], total: 0 };
       if (response.status >= 500) throw new ApiError("The aircraft data source is temporarily unavailable.", response.status);
       throw new ApiError(`Aircraft request failed (${response.status}).`, response.status);
@@ -91,7 +104,13 @@ export async function searchAircraft(query, signal) {
   return normalizeResponse(await request(`/v2/reg/${encodeURIComponent(clean)}`, signal));
 }
 
+// Seconds since the position was measured. It keeps growing after the response arrived.
+export function positionAge(aircraft) {
+  return aircraft.seen == null ? null : aircraft.seen + (Date.now() - aircraft.receivedAt) / 1000;
+}
+
 export function normalizeResponse(payload) {
+  const receivedAt = Date.now();
   const records = Array.isArray(payload?.ac) ? payload.ac : [];
   const aircraft = records.filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lon)).map((item) => ({
     hex: String(item.hex || "").trim().toLowerCase(),
@@ -103,7 +122,9 @@ export function normalizeResponse(payload) {
     altitudeGeom: finite(item.alt_geom), speed: finite(item.gs), heading: finite(item.track), verticalRate: finite(item.baro_rate),
     squawk: item.squawk ? String(item.squawk).trim() : "",
     seen: finite(item.seen_pos) ?? finite(item.seen) ?? null,
-    source: "adsb.lol"
+    receivedAt,
+    source: "adsb.lol",
+    raw: item
   })).filter((item) => item.hex && Math.abs(item.lat) <= 90 && Math.abs(item.lon) <= 180);
   return { aircraft, total: Number(payload?.total) || aircraft.length, now: finite(payload?.now), message: payload?.msg || "" };
 }

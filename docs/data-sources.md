@@ -14,6 +14,14 @@ AirScope's MIT license covers its own code only. Everything below keeps its own 
 
 As with any website, each service also sees the visitor's IP address. adsb.lol is the exception, because the Worker makes those requests.
 
+## What the Windows app contacts
+
+The app contacts adsb.lol, OpenFreeMap, and Planespotters.net directly, with the same information as above, so all three see the user's IP address. If the user enters a Worker address in Settings, aircraft requests go to that Worker instead of adsb.lol. Its requests name the app; those to Planespotters.net also link to this repository, because that service requires a contact link.
+
+## Location
+
+AirScope asks the browser or Windows for the user's location only when they choose **Go to my location**. It then moves the map there, so the services above receive that area like any other. The location is not saved.
+
 ## Aircraft positions
 
 Positions come from the public [adsb.lol API](https://www.adsb.lol/docs/open-data/api), a community receiver network. They can include ADS-B, Mode S, and multilateration data. Coverage, available fields, and freshness vary. The aircraft count is the number received for the area searched, not a worldwide total.
@@ -39,9 +47,10 @@ When there is no photo of the exact aircraft, AirScope shows one from `assets/ai
 1. Choose an openly licensed photo in manufacturer livery, with no airline titles.
 2. Resize it to 640 pixels wide and save it as WebP in `assets/aircraft/`.
 3. Add its author, license, and source to `assets/aircraft/CREDITS.md` and `frontend/js/type-photos.js`.
+4. Run `node scripts/export-type-photos.mjs` to update the Windows app's list.
 
 ## Fonts, icons, and libraries
 
-- **IBM Plex Sans and Mono** are bundled in `assets/fonts/` under the [SIL Open Font License 1.1](../assets/fonts/OFL.txt).
+- **IBM Plex Sans and Mono** are bundled in `assets/fonts/` and `desktop/assets/` under the [SIL Open Font License 1.1](../assets/fonts/OFL.txt).
 - **Lucide** icons are used under the [ISC license](https://lucide.dev/license).
 - **MapLibre GL JS** is loaded from unpkg under its [BSD 3-Clause license](https://github.com/maplibre/maplibre-gl-js/blob/main/LICENSE.txt).

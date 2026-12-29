@@ -40,6 +40,7 @@ export default {
       headers.set("Access-Control-Allow-Origin", cors.get("Access-Control-Allow-Origin"));
       headers.set("Access-Control-Allow-Methods", "GET, OPTIONS");
       headers.set("Access-Control-Allow-Headers", "Accept, Content-Type");
+      headers.set("Access-Control-Expose-Headers", "Retry-After");
       headers.set("Vary", "Origin");
       headers.set("X-AirScope-Cache", "MISS");
       const response = new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers });
@@ -69,7 +70,7 @@ function corsHeaders(request, env) {
   const origin = request.headers.get("Origin") || "*";
   const configured = env.ALLOWED_ORIGIN;
   const allowed = configured && configured !== "*" && origin !== configured ? "null" : origin;
-  return new Headers({ "Access-Control-Allow-Origin": allowed, "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "Accept, Content-Type", "Vary": "Origin" });
+  return new Headers({ "Access-Control-Allow-Origin": allowed, "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "Accept, Content-Type", "Access-Control-Expose-Headers": "Retry-After", "Vary": "Origin" });
 }
 
 function withCors(response, cors, extra = {}) {

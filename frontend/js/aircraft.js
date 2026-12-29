@@ -1,3 +1,4 @@
+import { positionAge } from "./api.js";
 import { PLANE_SVG } from "./icons.js";
 
 const MOVE_DURATION = 850;
@@ -10,6 +11,16 @@ export function altitudeBand(altitude) {
   if (altitude < 20_000) return "mid";
   if (altitude < 30_000) return "high";
   return "cruise";
+}
+
+export function displayName(aircraft) { return aircraft.callsign || aircraft.registration || aircraft.hex.toUpperCase(); }
+
+// Whether a missing aircraft may simply have flown out of the requested area. Distances are in nautical miles.
+export function leftArea(aircraft, center, radius) {
+  const MARGIN = 30, EARTH_RADIUS = 3440.065, rad = Math.PI / 180;
+  const half = Math.sin((aircraft.lat - center.lat) * rad / 2) ** 2
+    + Math.cos(center.lat * rad) * Math.cos(aircraft.lat * rad) * Math.sin((aircraft.lon - center.lng) * rad / 2) ** 2;
+  return 2 * EARTH_RADIUS * Math.asin(Math.min(1, Math.sqrt(half))) > radius - MARGIN;
 }
 
 export class AircraftLayer {
@@ -39,10 +50,12 @@ export class AircraftLayer {
       if (existing) {
         existing.aircraft = aircraft;
         this.moveMarker(existing, aircraft);
+        if (this.label?.hex === aircraft.hex) this.showLabel(aircraft.hex);
       } else this.addMarker(aircraft);
     }
     for (const [hex, marker] of this.markers) {
       if (!current.has(hex)) {
+        if (this.label?.hex === hex) this.hideLabel();
         marker.marker.remove();
         this.markers.delete(hex);
         cancelAnimationFrame(this.frames.get(hex));
@@ -60,10 +73,20 @@ export class AircraftLayer {
       const visible = this.filter === "all" || (this.filter === "ground" && onGround) || (this.filter === "airborne" && !onGround);
       // The selected aircraft stays on the map whatever the filter.
       entry.element.hidden = !visible && hex !== this.selectedHex;
-      entry.element.classList.toggle("is-stale", entry.aircraft.seen != null && entry.aircraft.seen > 300);
       entry.element.classList.toggle("is-selected", hex === this.selectedHex);
     }
+    this.updateAges();
     this.updateTabStop();
+  }
+
+  updateAges() {
+    for (const { element, aircraft } of this.markers.values()) element.classList.toggle("is-stale", positionAge(aircraft) > 300);
+  }
+
+  // Aircraft the filter lets through, from west to east.
+  inOrder() {
+    return [...this.markers.values()].filter((entry) => !entry.element.hidden).map((entry) => entry.aircraft)
+      .sort((a, b) => a.lon - b.lon || (a.hex < b.hex ? -1 : 1));
   }
 
   addMarker(aircraft) {
@@ -77,7 +100,10 @@ export class AircraftLayer {
       event.stopPropagation();
       this.onSelect(aircraft.hex);
     });
-    element.addEventListener("focus", () => this.setTabStop(aircraft.hex));
+    element.addEventListener("focus", () => { this.setTabStop(aircraft.hex); if (element.matches(":focus-visible")) this.showLabel(aircraft.hex); });
+    element.addEventListener("blur", () => this.hideLabel());
+    element.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") this.showLabel(aircraft.hex); });
+    element.addEventListener("pointerleave", () => this.hideLabel());
     element.addEventListener("keydown", (event) => {
       const direction = ARROWS[event.key];
       if (!direction || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -92,14 +118,32 @@ export class AircraftLayer {
   }
 
   describe(element, aircraft) {
-    const name = aircraft.callsign || aircraft.registration || aircraft.hex;
     const altitude = aircraft.altitude === "ground" ? "on ground"
-      : Number.isFinite(aircraft.altitude) ? `${Math.round(aircraft.altitude).toLocaleString()} ft` : "altitude unknown";
-    element.setAttribute("aria-label", `${name}, ${altitude}`);
-    element.title = `${name}, ${altitude}`;
+      : Number.isFinite(aircraft.altitude) ? `${Math.round(aircraft.altitude).toLocaleString("en-US")} ft` : "altitude unknown";
+    element.setAttribute("aria-label", `${displayName(aircraft)}, ${altitude}`);
     element.dataset.band = altitudeBand(aircraft.altitude);
     element.style.setProperty("--heading", `${Number.isFinite(aircraft.heading) ? aircraft.heading : 0}deg`);
   }
+
+  // The label sits inside the marker, so it follows the aircraft while the map moves.
+  showLabel(hex) {
+    const entry = this.markers.get(hex);
+    if (!entry) return;
+    const { element, aircraft } = entry;
+    this.hideLabel();
+    const label = document.createElement("span"), name = document.createElement("strong"), detail = document.createElement("span");
+    label.className = "plane-label";
+    name.textContent = displayName(aircraft);
+    const altitude = aircraft.altitude === "ground" ? "On ground"
+      : Number.isFinite(aircraft.altitude) ? `${Math.round(aircraft.altitude).toLocaleString("en-US")} ft` : "Unknown";
+    detail.textContent = aircraft.type ? `${aircraft.type} · ${altitude}` : altitude;
+    label.append(name, detail); element.append(label);
+    this.label = { hex, element: label };
+    const map = this.map.getContainer().getBoundingClientRect();
+    label.classList.toggle("is-left", label.getBoundingClientRect().right > map.right - 8);
+  }
+
+  hideLabel() { this.label?.element.remove(); this.label = null; }
 
   moveMarker(entry, aircraft) {
     const from = entry.position;

@@ -1,14 +1,14 @@
-export function createMap(container, onMoveEnd) {
+// Open over western Europe, where receiver coverage is dense.
+export const HOME = { center: [6, 50.5], zoom: 4.6 };
+
+export function createMap(container, onMoveEnd, onTiles) {
   const map = new maplibregl.Map({
     container,
     style: "https://tiles.openfreemap.org/styles/dark",
-    // Open over western Europe, where receiver coverage is dense.
-    center: [6, 50.5],
-    zoom: 4.6,
+    ...HOME,
     minZoom: 1,
     maxZoom: 15,
     attributionControl: false,
-    cooperativeGestures: true,
     renderWorldCopies: true,
     pitchWithRotate: false,
     dragRotate: false
@@ -21,7 +21,9 @@ export function createMap(container, onMoveEnd) {
   map.on("moveend", () => onMoveEnd(map));
   map.on("error", (event) => {
     if (event?.error) console.warn("Map resource error:", event.error.message || event.error);
+    onTiles(false);
   });
+  map.on("data", (event) => { if (event.dataType === "source" && event.tile?.state === "loaded") onTiles(true); });
   return map;
 }
 

@@ -1,6 +1,6 @@
 # Architecture
 
-AirScope is a static web app with no build step, database, or user accounts. The browser talks to four services:
+AirScope is a static web app with no build step, database, or user accounts, plus a [native Windows app](#windows-app). The browser talks to four services:
 
 ```mermaid
 flowchart LR
@@ -25,6 +25,7 @@ All modules are in `frontend/js/`.
 | `aircraft.js` | Draws and moves aircraft markers; handles filters and arrow keys |
 | `search.js` | Runs searches and lists the results |
 | `ui.js` | Updates the details panel, status, and messages |
+| `fields.js` | Groups, labels, and formats every field of an aircraft record |
 | `photos.js` | Finds and shows a photo of the selected aircraft |
 | `type-photos.js` | Maps aircraft types to the bundled photos |
 | `icons.js` | Holds the shared plane shape |
@@ -51,6 +52,27 @@ adsb.lol sends no CORS headers, so browsers cannot call it directly. The Worker 
 The request limit is held in memory by each Worker instance, so it is best effort. It is not a security boundary, and it does not raise or bypass the provider's quota. The app spaces its requests 1.1 seconds apart to stay within it.
 
 Visitors can enter their own Worker address in Settings. It is kept in the browser's local storage.
+
+## Windows app
+
+The app in `desktop/` is written in Rust with [egui](https://github.com/emilk/egui), which draws the whole window through OpenGL. It contains no webview.
+
+| Module | Responsibility |
+| --- | --- |
+| `main.rs` | Opens the window |
+| `app.rs` | Interface, selection, refreshes, and keyboard |
+| `api.rs` | Requests aircraft and runs searches |
+| `fields.rs` | Formats every field, matching `fields.js` |
+| `map.rs`, `tiles.rs` | Move the map; download, decode, and draw vector tiles |
+| `photos.rs` | Finds photos, with the same fallbacks as the site |
+| `settings.rs` | Saves the optional Worker address |
+| `location.rs` | Asks Windows for the location when the user requests it |
+| `theme.rs` | Colors, fonts, and icons |
+| `capture.rs` | Saves screenshots of the running app; only in builds with `--features capture` |
+
+It calls adsb.lol directly, because CORS applies only to browsers, unless the user enters a Worker address in Settings. That address is kept in `%APPDATA%\AirScope\settings.json`. Network requests and tile decoding run on background threads. Nothing is requested while the window is minimized, and tiles and photos are not saved to disk.
+
+The app and the site are meant to behave the same. `tests/parity.test.js` checks that they share their wording, refresh interval, and starting view, and `tests/fixtures/fields.json` checks that they format aircraft data identically.
 
 ## Design decisions
 

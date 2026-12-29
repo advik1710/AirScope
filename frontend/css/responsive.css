@@ -1,3 +1,8 @@
+/* On wider screens the legend title carries the unit. */
+@media (min-width: 761px) {
+  .legend-unit { display: none; }
+}
+
 /* Keep the map credits readable beside the open details panel. */
 @media (min-width: 761px) {
   .stage:has(.aircraft-panel:not([hidden])) .maplibregl-ctrl-bottom-right { right: var(--panel-width); }

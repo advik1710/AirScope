@@ -1,6 +1,6 @@
 // Photos of aircraft in their manufacturer's livery, used when no photo of the exact aircraft exists.
 // Credits and licenses are listed in assets/aircraft/CREDITS.md.
-const PHOTOS = {
+export const PHOTOS = {
   "a220-300": {"name": "Airbus A220-300", "author": "Romain COUPY", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Airbus_A220-300.jpg"},
   "a310": {"name": "Airbus A310", "author": "Pete Macklin", "license": "CC BY 2.0", "licenseUrl": "https://creativecommons.org/licenses/by/2.0", "source": "https://commons.wikimedia.org/wiki/File:F-WZLI_(172)_11-9-82_Farnborough_(52797770066).jpg"},
   "a319neo": {"name": "Airbus A319neo", "author": "Pedro Aragão", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0", "source": "https://commons.wikimedia.org/wiki/File:Airbus_A319-151N,_Airbus_Industrie_JP9105933.jpg"},
@@ -28,7 +28,7 @@ const PHOTOS = {
 };
 
 // ICAO type designators for the variant each photo actually shows.
-const EXACT = {
+export const EXACT = {
   A19N: "a319neo", A20N: "a320neo", A21N: "a321neo", A310: "a310", A320: "a320", A321: "a321",
   A332: "a330-200", A339: "a330-900", A346: "a340-600", A359: "a350-900", A388: "a380-800",
   AT46: "atr-42-600", AT76: "atr-72-600", B37M: "737-max-7", B38M: "737-max-8", B748: "747-8",
@@ -37,7 +37,7 @@ const EXACT = {
 };
 
 // Related variants without a photo of their own. The caption says it is the closest match.
-const CLOSEST = {
+export const CLOSEST = {
   A318: "a320", A319: "a320", A333: "a330-200", A338: "a330-900", A342: "a340-600", A343: "a340-600",
   A345: "a340-600", A35K: "a350-900", AT43: "atr-42-600", AT44: "atr-42-600", AT45: "atr-42-600",
   AT72: "atr-72-600", AT73: "atr-72-600", AT75: "atr-72-600", B39M: "737-max-8", B3XM: "737-max-8",

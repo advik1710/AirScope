@@ -26,6 +26,7 @@ test("validates, proxies, caches, and returns CORS for allowed nearby query", as
   assert.equal(upstreamRequests, 1);
   const limited = await invoke("/api/v2/point/26/55/100");
   assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get("Access-Control-Expose-Headers"), "Retry-After");
   assert.equal(limited.headers.get("Access-Control-Allow-Origin"), "https://example.github.io");
 });
 
@@ -49,6 +50,7 @@ test("does not let clients cache provider errors", async () => {
   try {
     const response = await invoke("/api/v2/hex/abcdef", "192.0.2.12");
     assert.equal(response.status, 503);
+    assert.equal(response.headers.get("Access-Control-Expose-Headers"), "Retry-After");
     assert.equal(response.headers.get("Cache-Control"), "no-store");
   } finally { globalThis.fetch = workingFetch; }
 });

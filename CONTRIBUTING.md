@@ -12,6 +12,10 @@ Thanks for helping improve AirScope. Changes should stay lightweight, accessible
 2. Run `npm run serve` and open <http://localhost:8000>. There are no packages to install.
 3. Run `npm run check` and `npm test` before you open a pull request. If you add a JavaScript file, add it to the `check` script in `package.json`.
 
+For the Windows app, install [Rust](https://rustup.rs/) and run `cargo test` and `cargo run` in `desktop/`.
+
+The site and the app must describe aircraft data identically. If you change `frontend/js/fields.js`, change `desktop/src/fields.rs` too, and update `tests/fixtures/fields.json`, which both test suites check. Make other changes to features or wording in both as well; `tests/parity.test.js` checks the shared text.
+
 adsb.lol allows 500 anonymous requests per day per IP address, so avoid rapid polling and automated load tests.
 
 ## Guidelines
