@@ -25,6 +25,8 @@ const SHARED = [
   "No aircraft found", "Callsigns must match exactly. You can also try a six-character ICAO24 code, or put",
   "is no longer reported",
   "Center on aircraft", "Copy raw data",
+  "Looking for a route", "No route found", "Looked up from the callsign, so it may be wrong",
+  "A route that does not fit the aircraft's position is not shown. Airport pins come from OurAirports, which is in the public domain.",
   "Looking for a photo", "No photo available", "Planespotters.net",
   "AirScope is a free, ad-free, open-source view of aircraft positions reported by a global community of radio receivers.",
   "Coverage is not complete or guaranteed.",
@@ -57,4 +59,8 @@ test("the website and the apps share timing and the starting view", () => {
   assert.equal(number(web, /REFRESH_MS = ([\d_]+)/), number(android, /REFRESH_MS = ([\d_]+)L/));
   const androidHome = android.match(/HOME = Area\(lat = ([\d.]+), lon = ([\d.]+), zoom = ([\d.]+)\)/).slice(1).map(Number);
   assert.deepEqual(androidHome, appHome);
+  const zooms = [web.match(/AIRPORT_ZOOM = \{ large: (\d+), medium: (\d+), small: (\d+)/), app.match(/ZOOM: \[f64; 3\] = \[([\d.]+), ([\d.]+), ([\d.]+)\]/), android.match(/LARGE\((\d+)f\), MEDIUM\((\d+)f\), SMALL\((\d+)f\)/)];
+  for (const found of zooms) assert.deepEqual(found.slice(1).map(Number), [6, 8, 10]);
+  assert.equal(number(web, /NAME_ZOOM = ([\d_]+)/), number(app, /NAME_ZOOM: f64 = ([\d.]+)/));
+  assert.equal(number(web, /NAME_ZOOM = ([\d_]+)/), number(android, /NAME_ZOOM = ([\d_]+)f/));
 });

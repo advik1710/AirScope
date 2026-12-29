@@ -1,6 +1,6 @@
 //! Development only (`--features capture`): walks through the app with live data and saves screenshots.
 //! Usage: airscope --capture <folder> [--animate]
-use crate::app::{App, Dialog};
+use crate::{app::{App, Dialog}, map::World};
 use std::{path::PathBuf, time::Instant};
 
 #[derive(Default)]
@@ -18,7 +18,7 @@ type Step = (f64, &'static str, fn(&mut App));
 /// Seconds from start, screenshot name (empty for none), and what to do afterwards.
 const STEPS: &[Step] = &[
     (9.0, "map", |app| {
-        let best = app.list.iter().filter(|a| !a.registration.is_empty() && !a.callsign.is_empty()).max_by_key(|a| a.raw.len()).map(|a| a.hex.clone());
+        let best = app.list.iter().filter(|a| !a.registration.is_empty() && !a.callsign.is_empty() && (a.kind.starts_with("A3") || a.kind.starts_with("B7"))).max_by_key(|a| a.raw.len()).map(|a| a.hex.clone());
         app.select(best);
     }),
     (13.0, "panel", |app| app.scroll_to = Some(620.0)),
@@ -28,8 +28,9 @@ const STEPS: &[Step] = &[
     (24.0, "search", |app| { app.clear_search(); app.dialog = Some(Dialog::About); }),
     (25.0, "about", |app| app.dialog = Some(Dialog::Sources)),
     (26.0, "sources", |app| app.open_settings()),
-    (27.0, "settings", |app| { app.dialog = None; app.select(None); app.map.zoom_by(3.0); }),
-    (32.0, "close", |_| {}),
+    (27.0, "settings", |app| { app.dialog = None; app.select(None); app.map.fly_to(World::new(51.45, -0.35), 8.5); }),
+    (31.0, "airports", |app| app.map.fly_to(World::new(51.47, -0.45), 11.5)),
+    (35.0, "airport-names", |_| {}),
 ];
 
 pub fn step(app: &mut App, ctx: &egui::Context) {

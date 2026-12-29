@@ -1,13 +1,15 @@
-//! The map view: pan, zoom, tiles, place names and flights between places.
+//! The map view: pan, zoom, tiles, place names, airport pins and flights between places.
+use crate::airports::{Airports, NAME_ZOOM};
 use crate::theme;
 use crate::tiles::{Id, MAX_ZOOM, Place, Tile, Tiles};
-use egui::{Align2, Color32, Painter, Pos2, Rect, Stroke, Vec2, epaint::{Mesh, Vertex, WHITE_UV}, pos2, vec2};
+use egui::{Align, Align2, Color32, Galley, Painter, Pos2, Rect, Shape, Stroke, Vec2, epaint::{Mesh, Vertex, WHITE_UV}, pos2, text::LayoutJob, vec2};
 use std::sync::Arc;
 use std::time::Instant;
 
 const LAND: Color32 = Color32::from_rgb(0x1d, 0x1e, 0x21);
 const HALO: Color32 = Color32::from_rgb(0x14, 0x15, 0x17);
 const PLACE: Color32 = Color32::from_rgb(0x96, 0x96, 0x9c);
+const PIN: Color32 = Color32::from_rgb(0xd6, 0xd6, 0xda);
 const FLIGHT_SECONDS: f64 = 0.85;
 /// Zoom levels count like the website's: the whole world is 512 px wide at zoom 0.
 const WORLD: f64 = 512.0;
@@ -63,6 +65,7 @@ impl Flight {
 
 pub struct MapView {
     pub tiles: Tiles,
+    airports: Airports,
     pub center: World,
     pub zoom: f64,
     pub reduced_motion: bool,
@@ -75,8 +78,8 @@ pub struct MapView {
 }
 
 impl MapView {
-    pub fn new(tiles: Tiles, reduced_motion: bool) -> Self {
-        Self { tiles, center: World::new(50.5, 6.0), zoom: 4.6, reduced_motion, hold_left: false, rect: Rect::NOTHING, flight: None, painted: (World::new(50.5, 6.0), 4.6) }
+    pub fn new(tiles: Tiles, airports: Airports, reduced_motion: bool) -> Self {
+        Self { tiles, airports, center: World::new(50.5, 6.0), zoom: 4.6, reduced_motion, hold_left: false, rect: Rect::NOTHING, flight: None, painted: (World::new(50.5, 6.0), 4.6) }
     }
 
     fn size(&self) -> f64 { WORLD * self.zoom.exp2() }
@@ -209,10 +212,34 @@ impl MapView {
         self.tiles.request(missing);
 
         for (tile, full, clip) in &drawn { paint_tile(painter, tile, *full, *clip); }
-        self.paint_labels(painter, &drawn);
+        // Airport names claim their space first, so a place name never hides one.
+        let (pins, names) = self.airport_labels(painter);
+        self.paint_labels(painter, &drawn, names.iter().map(|(at, galley)| galley.rect.translate(at.to_vec2())).collect());
+        for (tip, scale) in pins { paint_pin(painter, tip, scale); }
+        for (at, galley) in names { paint_text(painter, at, galley, theme::DEEP, PIN); }
     }
 
-    fn paint_labels(&self, painter: &Painter, drawn: &[(Arc<Tile>, Rect, Rect)]) {
+    /// Every pin in view, and the names that fit without covering each other.
+    fn airport_labels(&self, painter: &Painter) -> (Vec<(Pos2, f32)>, Vec<(Pos2, Arc<Galley>)>) {
+        let (mut pins, mut names, mut taken) = (Vec::new(), Vec::new(), Vec::<Rect>::new());
+        let near = self.rect.expand2(vec2(70.0, 30.0));
+        for airport in self.airports.visible(self.zoom) {
+            let tip = self.screen(airport.at);
+            if !near.contains(tip) { continue; }
+            pins.push((tip, if airport.size == 2 { 0.75 } else { 1.0 }));
+            let text = if self.zoom >= NAME_ZOOM { format!("{}\n{}", airport.code, airport.name) } else { airport.code.clone() };
+            let mut job = LayoutJob::simple(text, theme::sans(11.0), PIN, 132.0);
+            job.halign = Align::Center;
+            let (at, galley) = (tip + vec2(0.0, 2.0), painter.layout_job(job));
+            let area = galley.rect.translate(at.to_vec2()).expand(2.0);
+            if taken.iter().any(|other| other.intersects(area)) { continue; }
+            taken.push(area);
+            names.push((at, galley));
+        }
+        (pins, names)
+    }
+
+    fn paint_labels(&self, painter: &Painter, drawn: &[(Arc<Tile>, Rect, Rect)], mut taken: Vec<Rect>) {
         let zoom = self.zoom;
         let mut labels: Vec<_> = drawn.iter().flat_map(|(tile, full, clip)| {
             tile.labels.iter().map(move |label| (label, full.min + vec2(label.at[0], label.at[1]) * full.size(), *clip))
@@ -228,7 +255,6 @@ impl MapView {
         }).map(|(label, at, _)| (label, at)).collect();
         labels.sort_by(|(a, _), (b, _)| (a.place, a.rank, &a.name).cmp(&(b.place, b.rank, &b.name)));
 
-        let mut taken: Vec<Rect> = Vec::new();
         for (label, at) in labels {
             let (size, color) = match label.place {
                 Place::Country => (13.0, PLACE),
@@ -239,13 +265,28 @@ impl MapView {
             let rect = Align2::CENTER_CENTER.anchor_size(at, galley.size());
             let area = rect.expand2(vec2(10.0, 6.0));
             if taken.iter().any(|other| other.intersects(area)) { continue; }
-            for offset in [vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0)] {
-                painter.galley_with_override_text_color(rect.min + offset, galley.clone(), HALO);
-            }
-            painter.galley(rect.min, galley, color);
+            paint_text(painter, rect.min, galley, HALO, color);
             taken.push(area);
         }
     }
+}
+
+/// Text with a dark edge, so it stays readable over the map.
+fn paint_text(painter: &Painter, at: Pos2, galley: Arc<Galley>, halo: Color32, color: Color32) {
+    for offset in [vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0)] {
+        painter.galley_with_override_text_color(at + offset, galley.clone(), halo);
+    }
+    painter.galley(at, galley, color);
+}
+
+/// The website's airport pin. Its tip marks the airport.
+fn paint_pin(painter: &Painter, tip: Pos2, scale: f32) {
+    let center = tip - vec2(0.0, 11.0 * scale);
+    let mut points: Vec<Pos2> = (0..=16).map(|step| center + Vec2::angled(std::f32::consts::PI * (0.85 + 1.3 * step as f32 / 16.0)) * 6.0 * scale).collect();
+    points.push(tip);
+    painter.add(Shape::closed_line(points.clone(), Stroke::new(2.0 * scale, theme::DEEP)));
+    painter.add(Shape::convex_polygon(points, PIN, Stroke::NONE));
+    painter.circle_filled(center, 2.25 * scale, theme::DEEP);
 }
 
 fn paint_tile(painter: &Painter, tile: &Tile, full: Rect, clip: Rect) {

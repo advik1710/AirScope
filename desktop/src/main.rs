@@ -1,5 +1,6 @@
 //! AirScope for Windows: a native live aircraft map, drawn with OpenGL and no web view.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod airports;
 mod api;
 mod app;
 #[cfg(feature = "capture")]
@@ -8,6 +9,7 @@ mod fields;
 mod location;
 mod map;
 mod photos;
+mod routes;
 mod settings;
 mod theme;
 mod tiles;

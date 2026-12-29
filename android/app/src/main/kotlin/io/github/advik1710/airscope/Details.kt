@@ -104,8 +104,14 @@ fun DetailsPanel(model: AppModel, aircraft: Aircraft, sheet: Boolean, modifier: 
         val scroll = rememberScrollState()
         LaunchedEffect(aircraft.hex) { scroll.scrollTo(0) }
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp)) {
-            PhotoFrame(model.photo, aircraft, if (sheet) 16f / 9 else 3f / 2)
+            // The sheet is short, so the callsign and route come before the photo.
+            if (!sheet) PhotoFrame(model.photo, aircraft, 3f / 2)
             Strip(aircraft)
+            Route(model.leg, model.routeLoading)
+            if (sheet) {
+                Spacer(Modifier.height(16.dp))
+                PhotoFrame(model.photo, aircraft, 16f / 9)
+            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("ICAO24", Modifier.weight(1f), style = fonts.sans(13, Palette.Text2))
                 Text(aircraft.hex.uppercase(), style = fonts.mono(14))
@@ -195,6 +201,30 @@ private fun Strip(aircraft: Aircraft) {
             Cell("Squawk", aircraft.squawk.ifEmpty { "Unknown" }, Modifier.weight(1f), fonts.mono(14, color, medium = true))
         }
     }
+}
+
+@Composable
+private fun Route(leg: Leg?, loading: Boolean) {
+    val fonts = LocalFonts.current
+    @Composable
+    fun End(label: String, stop: Stop, modifier: Modifier) {
+        Column(modifier.semantics(mergeDescendants = true) {}.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Text(label, style = fonts.sans(12, Palette.Ink2))
+            Text(stop.code, style = fonts.mono(20, Palette.Ink, medium = true, line = 26))
+            Text(stop.name, style = fonts.sans(12, Palette.Ink2, line = 16))
+        }
+    }
+    if (leg != null) Row(Modifier.padding(top = 8.dp).fillMaxWidth().background(Palette.Paper, RoundedCornerShape(4.dp)).height(IntrinsicSize.Min)) {
+        End("From", leg.from, Modifier.weight(1f))
+        Box(Modifier.width(1.dp).fillMaxHeight().background(Palette.PaperLine))
+        End("To", leg.to, Modifier.weight(1f))
+    }
+    val note = when {
+        loading -> "Looking for a route"
+        leg != null -> "Looked up from the callsign, so it may be wrong"
+        else -> "No route found"
+    }
+    Text(note, Modifier.padding(top = 8.dp), style = fonts.sans(12, Palette.Text2))
 }
 
 @Composable
@@ -310,5 +340,6 @@ private fun Sources() {
     Block("Aircraft data", "ADS-B and Mode S reports gathered by volunteer receivers, under the Open Database License 1.0. The center of the map, or what you search for, is sent to adsb.lol, directly or through your own Cloudflare Worker.", "adsb.lol" to "https://www.adsb.lol/docs/open-data/api", "ODbL 1.0" to "https://opendatacommons.org/licenses/odbl/1-0/")
     Block("Map", "Map tiles from OpenFreeMap in the OpenMapTiles format, with data from OpenStreetMap contributors.", "OpenFreeMap" to "https://openfreemap.org", "OpenMapTiles" to "https://www.openmaptiles.org/", "OpenStreetMap" to "https://www.openstreetmap.org/copyright")
     Block("Photos", "Opening an aircraft sends its registration or ICAO24 code to Planespotters.net to look for a photo. If there is none, a built-in photo of the type in its manufacturer's livery is shown.", "Planespotters.net" to "https://www.planespotters.net/", "Built-in photo credits" to "https://github.com/advik1710/AirScope/blob/main/assets/aircraft/CREDITS.md")
+    Block("Routes and airports", "Opening an aircraft sends its callsign to adsb.lol to look up its route. Routes are listed by callsign, not sent by the aircraft, so they can be missing or wrong. A route that does not fit the aircraft's position is not shown. Airport pins come from OurAirports, which is in the public domain.", "Route data" to "https://github.com/vradarserver/standing-data", "OurAirports" to "https://ourairports.com/data/")
     Block("Privacy", "There is no account and no tracking. AirScope saves only your Worker address, on this phone. Each service sees your IP address, as any website does.")
 }
