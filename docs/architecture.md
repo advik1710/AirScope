@@ -15,10 +15,11 @@ MapLibre GL JS is loaded from the unpkg CDN.
 
 ## Frontend modules
 
-All modules are in `frontend/js/`.
+The site has two pages: `index.html` is the home page and `map.html` is the live map. All modules are in `frontend/js/`. The home page uses only `home.js`; the rest belong to the map.
 
 | Module | Responsibility |
 | --- | --- |
+| `home.js` | Runs the home page's animations, drawn with [ascii.js](https://github.com/bas3line/ascii) from `assets/vendor/` |
 | `app.js` | Connects the modules; handles refreshes, selection, and dialogs |
 | `api.js` | Sends aircraft requests and normalizes the responses |
 | `map.js` | Creates the map, adjusts its colors, and picks the query radius |

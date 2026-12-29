@@ -6,7 +6,7 @@ import { readFile, readdir } from "node:fs/promises";
 const root = new URL("../", import.meta.url);
 const read = path => readFile(new URL(path, root), "utf8");
 const join = async (folder, end) => (await Promise.all((await readdir(new URL(folder, root))).filter(name => name.endsWith(end)).map(name => read(folder + name)))).join("\n");
-const web = (await join("frontend/js/", ".js")) + await read("index.html");
+const web = (await join("frontend/js/", ".js")) + await read("map.html");
 const app = await join("desktop/src/", ".rs");
 
 const SHARED = [
