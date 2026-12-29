@@ -116,7 +116,7 @@ html:not(.js) .side{padding-block:112px}
 .js .wide img{transform:scale(calc(1.18 - .18*var(--near,1)))}
 .fact{grid-column:span 4;border-top:1px solid var(--line);padding-block:20px 28px}
 .fact p,.way .quiet{color:var(--quiet);margin-top:6px}
-.way{grid-column:span 6;border-top:1px solid var(--line);padding-block:20px 28px}
+.way{grid-column:span 4;border-top:1px solid var(--line);padding-block:20px 28px}
 .way .quiet{margin-bottom:16px}
 ol{margin:6px 0 16px;padding-left:1.3em;color:var(--quiet)}
 li{padding:2px 0}
