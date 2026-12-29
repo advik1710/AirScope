@@ -1,6 +1,6 @@
 # Architecture
 
-AirScope is a static web app with no build step, database, or user accounts, plus a [native Windows app](#windows-app). The browser talks to four services:
+AirScope is a static web app with no build step, database, or user accounts, plus native apps for [Windows](#windows-app) and [Android](#android-app). The browser talks to four services:
 
 ```mermaid
 flowchart LR
@@ -73,7 +73,28 @@ The app in `desktop/` is written in Rust with [egui](https://github.com/emilk/eg
 
 It calls adsb.lol directly, because CORS applies only to browsers, unless the user enters a Worker address in Settings. That address is kept in `%APPDATA%\AirScope\settings.json`. Network requests and tile decoding run on background threads. Nothing is requested while the window is minimized, and tiles and photos are not saved to disk.
 
-The app and the site are meant to behave the same. `tests/parity.test.js` checks that they share their wording, refresh interval, and starting view, and `tests/fixtures/fields.json` checks that they format aircraft data identically.
+## Android app
+
+The app in `android/` is written in Kotlin with Jetpack Compose. [MapLibre Native](https://maplibre.org/) draws the map through OpenGL ES. The files are in `android/app/src/main/kotlin/io/github/advik1710/airscope/`.
+
+| File | Responsibility |
+| --- | --- |
+| `MainActivity.kt` | Opens the app |
+| `AppModel.kt` | State, refreshes, search, selection, and location |
+| `Api.kt`, `Http.kt` | Request aircraft and handle errors |
+| `Aircraft.kt`, `Fields.kt` | Read aircraft records; format every field, matching `fields.js` |
+| `MapData.kt`, `PlaneMap.kt` | Map math and colors; the map and the aircraft on it |
+| `Photos.kt` | Finds photos, with the same fallbacks as the site |
+| `Screen.kt`, `Details.kt` | The main screen; the details panel and dialogs |
+| `Theme.kt` | Colors, fonts, and icons |
+
+Like the Windows app, it calls adsb.lol directly unless the user enters a Worker address, which is kept in the app's private storage. After a failed request it tries again in 15 seconds, then waits longer each time, up to three minutes. The build copies the photos and fonts from `assets/` and `desktop/assets/`, so they are stored once.
+
+Release builds are signed with a key that is not in the repository. Without `android/keystore.properties`, `assembleRelease` produces an unsigned APK.
+
+## Keeping them the same
+
+The apps and the site are meant to behave the same. `tests/parity.test.js` checks that they share their wording, refresh interval, and starting view, and `tests/fixtures/fields.json` checks that they format aircraft data identically.
 
 ## Design decisions
 

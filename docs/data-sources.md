@@ -14,13 +14,13 @@ AirScope's MIT license covers its own code only. Everything below keeps its own 
 
 As with any website, each service also sees the visitor's IP address. adsb.lol is the exception, because the Worker makes those requests.
 
-## What the Windows app contacts
+## What the apps contact
 
-The app contacts adsb.lol, OpenFreeMap, and Planespotters.net directly, with the same information as above, so all three see the user's IP address. If the user enters a Worker address in Settings, aircraft requests go to that Worker instead of adsb.lol. Its requests name the app; those to Planespotters.net also link to this repository, because that service requires a contact link.
+The Windows and Android apps contact adsb.lol, OpenFreeMap, and Planespotters.net directly, with the same information as above, so all three see the user's IP address. If the user enters a Worker address in Settings, aircraft requests go to that Worker instead of adsb.lol. Requests name the app; those to Planespotters.net also link to this repository, because that service requires a contact link.
 
 ## Location
 
-AirScope asks the browser or Windows for the user's location only when they choose **Go to my location**. It then moves the map there, so the services above receive that area like any other. The location is not saved.
+AirScope asks the browser, Windows, or Android for the user's location only when they choose **Go to my location**. It then moves the map there, so the services above receive that area like any other. The Android app asks for approximate location only. The location is not saved.
 
 ## Aircraft positions
 
@@ -47,10 +47,11 @@ When there is no photo of the exact aircraft, AirScope shows one from `assets/ai
 1. Choose an openly licensed photo in manufacturer livery, with no airline titles.
 2. Resize it to 640 pixels wide and save it as WebP in `assets/aircraft/`.
 3. Add its author, license, and source to `assets/aircraft/CREDITS.md` and `frontend/js/type-photos.js`.
-4. Run `node scripts/export-type-photos.mjs` to update the Windows app's list.
+4. Run `node scripts/export-type-photos.mjs` to update the list used by the Windows and Android apps.
 
 ## Fonts, icons, and libraries
 
 - **IBM Plex Sans and Mono** are bundled in `assets/fonts/` and `desktop/assets/` under the [SIL Open Font License 1.1](../assets/fonts/OFL.txt).
 - **Lucide** icons are used under the [ISC license](https://lucide.dev/license).
+- **MapLibre Native** draws the Android app's map under its [BSD 2-Clause license](https://github.com/maplibre/maplibre-native/blob/main/LICENSE.md).
 - **MapLibre GL JS** is loaded from unpkg under its [BSD 3-Clause license](https://github.com/maplibre/maplibre-gl-js/blob/main/LICENSE.txt).

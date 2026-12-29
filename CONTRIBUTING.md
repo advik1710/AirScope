@@ -14,7 +14,9 @@ Thanks for helping improve AirScope. Changes should stay lightweight, accessible
 
 For the Windows app, install [Rust](https://rustup.rs/) and run `cargo test` and `cargo run` in `desktop/`.
 
-The site and the app must describe aircraft data identically. If you change `frontend/js/fields.js`, change `desktop/src/fields.rs` too, and update `tests/fixtures/fields.json`, which both test suites check. Make other changes to features or wording in both as well; `tests/parity.test.js` checks the shared text.
+For the Android app, install JDK 21 and the Android SDK, then run `./gradlew testDebugUnitTest assembleDebug` in `android/`. The emulator's `swiftshader_indirect` graphics mode does not draw place names on the map; use `-gpu host`.
+
+The site and the apps must describe aircraft data identically. If you change `frontend/js/fields.js`, change `desktop/src/fields.rs` and `Fields.kt` in `android/` too, and update `tests/fixtures/fields.json`, which all three test suites check. Make other changes to features or wording in all three as well; `tests/parity.test.js` checks the shared text.
 
 adsb.lol allows 500 anonymous requests per day per IP address, so avoid rapid polling and automated load tests.
 

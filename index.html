@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0f0f10" />
-    <meta name="description" content="AirScope shows live aircraft on an open map, in your browser or as a native Windows app. Free and open source." />
+    <meta name="description" content="AirScope shows live aircraft on an open map, in your browser or as a native app for Windows and Android. Free and open source." />
     <title>AirScope: live aircraft on an open map</title>
     <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="./assets/fonts/plex-sans-700.woff2" as="font" type="font/woff2" crossorigin />
@@ -27,7 +27,7 @@
     <header class="bar" id="bar"><div class="grid"><nav aria-label="Main">
       <a class="name" href="#top"><svg aria-hidden="true"><use href="#plane"/></svg>AirScope</a>
       <a href="#signal">How it works</a>
-      <a href="#windows">Windows app</a>
+      <a href="#apps">Apps</a>
       <a class="keep" href="./map.html">Live map</a>
       <a class="keep" href="https://github.com/advik1710/AirScope">GitHub</a>
     </nav></div></header>
@@ -41,6 +41,7 @@
           <div class="act late">
             <a class="get" href="https://github.com/advik1710/AirScope/releases/latest/download/airscope.exe"><span class="key"><span class="under" aria-hidden="true"><svg viewBox="0 0 20 20"><path class="arrow" d="M10 3v9M6 8.5l4 4 4-4M4 16.5h12"/><path class="tick" d="M4.5 10.5l4 4 7-8"/></svg></span><span class="face"><span class="label">Download for Windows</span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 3v9M6 8.5l4 4 4-4M4 16.5h12"/></svg></span><span class="curl" aria-hidden="true"><span class="flap"></span></span></span></a>
             <a class="go" href="./map.html">Open the live map</a>
+            <a class="go" href="https://github.com/advik1710/AirScope/releases/latest/download/airscope.apk">Download for Android</a>
           </div>
         </div>
       </div>
@@ -73,12 +74,12 @@
       </div>
 
       <div class="verse" data-from="50% 0%"><div>
-        <div class="side day"><div class="grid"><p>Open it in a <span class="hot">browser</span> or run it on <span class="hot">Windows</span></p></div></div>
+        <div class="side day"><div class="grid"><p>Open it in a <span class="hot">browser</span> or get the <span class="hot">app</span></p></div></div>
       </div></div>
 
-      <div class="night"><section id="windows"><div class="grid">
-        <h2 class="head">A native app for Windows</h2>
-        <p class="lead">The same map in its own window, written in Rust, with no browser inside.</p>
+      <div class="night"><section id="apps"><div class="grid">
+        <h2 class="head">Native apps for Windows and Android</h2>
+        <p class="lead">The same map without a browser. The Windows app is written in Rust and the Android app in Kotlin.</p>
         <div class="wide"><img src="./docs/images/airscope-windows.webp" width="1280" height="800" loading="lazy" alt="The AirScope Windows app showing live aircraft over Western Europe" /></div>
         <div class="way">
           <h3>Windows app</h3>
@@ -90,8 +91,17 @@
           <a href="https://github.com/advik1710/AirScope/releases/latest/download/airscope.exe">Download for Windows</a>
         </div>
         <div class="way">
+          <h3>Android app</h3>
+          <ol>
+            <li>Download <b>airscope.apk</b> on your phone. It needs Android 8.0 or later.</li>
+            <li>Open it, and allow installs from your browser or file manager when Android asks.</li>
+            <li>It is not on Google Play and does not update itself. New versions appear on the <a href="https://github.com/advik1710/AirScope/releases/latest">release page</a>.</li>
+          </ol>
+          <a href="https://github.com/advik1710/AirScope/releases/latest/download/airscope.apk">Download for Android</a>
+        </div>
+        <div class="way">
           <h3>Browser</h3>
-          <p class="quiet">The live map works on computers and phones. It has the same search, filters, photos and details as the app.</p>
+          <p class="quiet">The live map works on computers and phones. It has the same search, filters, photos and details as the apps.</p>
           <a href="./map.html">Open the live map</a>
         </div>
       </div></section></div>

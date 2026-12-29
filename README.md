@@ -5,7 +5,7 @@
 
 **See the skies differently.** AirScope is a free, open-source map of live aircraft, built on community ADS-B data and open maps. No account, no ads, no tracking.
 
-**[Open the live map](https://advik1710.github.io/AirScope/map.html)** · **[Download for Windows](https://github.com/advik1710/AirScope/releases/latest/download/airscope.exe)** · [Home page](https://advik1710.github.io/AirScope/)
+**[Open the live map](https://advik1710.github.io/AirScope/map.html)** · **[Download for Windows](https://github.com/advik1710/AirScope/releases/latest/download/airscope.exe)** · **[Download for Android](https://github.com/advik1710/AirScope/releases/latest/download/airscope.apk)** · [Home page](https://advik1710.github.io/AirScope/)
 
 ![AirScope showing live aircraft over Western Europe, with one aircraft's details open](docs/images/airscope-desktop.webp)
 
@@ -20,6 +20,7 @@
 - **Search.** Find an aircraft by callsign, registration, or ICAO24 code.
 - **Honest status.** Data age, rate limits, empty areas, and connection problems are always shown.
 - **Windows app.** The same map as a native program written in Rust, with no browser or webview inside.
+- **Android app.** The same map as a native app written in Kotlin, for Android 8.0 and later.
 - **Accessible.** Keyboard control of the map and aircraft, reduced-motion support, and a layout for phones.
 
 <img src="docs/images/airscope-phone.webp" alt="AirScope on a phone, with aircraft details in a bottom sheet" width="300">
@@ -75,6 +76,21 @@ cargo build --release
 
 The program is then at `desktop/target/release/airscope.exe`. It is not code-signed, so Windows may show a warning on other computers.
 
+## Android app
+
+<img src="docs/images/airscope-android.webp" alt="The AirScope Android app showing live aircraft over Western Europe" width="300">
+
+The app in `android/` has the same features as the website, apart from keyboard control. It needs Android 8.0 or later. [Download the APK](https://github.com/advik1710/AirScope/releases/latest/download/airscope.apk), open it on your phone, and allow installs from your browser or file manager when Android asks. It is not on Google Play and does not update itself.
+
+To build it yourself, install JDK 21 and the Android SDK with platform 37.2, set `ANDROID_HOME` to the SDK folder, and run:
+
+```sh
+cd android
+./gradlew assembleDebug
+```
+
+The app is then at `android/app/build/outputs/apk/debug/app-debug.apk`.
+
 ## How it works
 
 AirScope is a static site written in plain HTML, CSS, and JavaScript modules, with [MapLibre GL JS](https://maplibre.org/) for the map. GitHub Pages hosts it, and a small Cloudflare Worker relays aircraft requests to adsb.lol.
@@ -86,6 +102,7 @@ AirScope is a static site written in plain HTML, CSS, and JavaScript modules, wi
 | `frontend/` | Styles and scripts for both pages |
 | `assets/` | Fonts, icon, manufacturer-livery photos, and the ascii.js library |
 | `desktop/` | The Windows app |
+| `android/` | The Android app |
 | `worker/` | The Cloudflare Worker |
 | `scripts/` | The local development server and the photo list export |
 | `tests/` | Unit tests |
@@ -102,7 +119,7 @@ cd worker
 npx wrangler deploy
 ```
 
-Enter the resulting `https://...workers.dev` address in AirScope's settings to use it in your browser or the Windows app, or change `DEFAULT_WORKER` in `frontend/js/api.js` to use it for every visitor. To accept browser requests from your site only, set `ALLOWED_ORIGIN` in `worker/wrangler.toml` to its origin, such as `https://your-name.github.io`, without a path. Cloudflare's own limits and terms apply.
+Enter the resulting `https://...workers.dev` address in AirScope's settings to use it in your browser or the apps, or change `DEFAULT_WORKER` in `frontend/js/api.js` to use it for every visitor. To accept browser requests from your site only, set `ALLOWED_ORIGIN` in `worker/wrangler.toml` to its origin, such as `https://your-name.github.io`, without a path. Cloudflare's own limits and terms apply.
 
 ## Known limitations
 
