@@ -29,7 +29,7 @@
         <section class="search-card" aria-label="Aircraft search">
           <div class="search-box">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            <input id="search-input" type="search" placeholder="Callsign, registration or ICAO24" autocomplete="off" spellcheck="false" aria-label="Search callsign, registration or ICAO24" />
+            <input id="search-input" type="search" placeholder="Callsign, registration or ICAO24" autocomplete="off" spellcheck="false" aria-label="Search callsign, registration or ICAO24" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" />
             <button id="clear-search" class="icon-button clear-search" type="button" aria-label="Clear search" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
           </div>
           <div id="search-results" class="search-results" hidden></div>
@@ -59,7 +59,7 @@
               <li data-band="low">0–10k</li>
               <li data-band="mid">10–20k</li>
               <li data-band="high">20–30k</li>
-              <li data-band="cruise">30k+ ft</li>
+              <li data-band="cruise">30k+<span class="legend-unit"> ft</span></li>
             </ul>
           </div>
         </section>
@@ -68,6 +68,7 @@
           <button id="zoom-in" class="tool-button" type="button" aria-label="Zoom in" title="Zoom in"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
           <button id="zoom-out" class="tool-button" type="button" aria-label="Zoom out" title="Zoom out"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
           <button id="locate-button" class="tool-button" type="button" aria-label="Go to my location" title="Go to my location"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3"/><path d="M19 12h3"/><path d="M12 2v3"/><path d="M12 19v3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg></button>
+          <button id="home-button" class="tool-button" type="button" aria-label="Reset the view" title="Reset the view"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/><path d="M9 21v-8h6v8"/></svg></button>
         </aside>
 
         <section id="aircraft-panel" class="aircraft-panel" aria-label="Aircraft details" hidden>
@@ -88,12 +89,11 @@
               <div><dt>Squawk</dt><dd id="panel-squawk">Unknown</dd></div>
             </dl>
             <dl class="readings">
-              <div><dt>Ground speed</dt><dd id="panel-speed">Unavailable</dd></div>
-              <div><dt>Heading</dt><dd id="panel-heading">Unavailable</dd></div>
-              <div><dt>Vertical rate</dt><dd id="panel-vrate">Unavailable</dd></div>
-              <div><dt>Position</dt><dd id="panel-position">Unavailable</dd></div>
               <div><dt>ICAO24</dt><dd><span id="panel-hex">—</span><button id="copy-hex" class="icon-button" type="button" aria-label="Copy ICAO24" title="Copy ICAO24"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></button></dd></div>
             </dl>
+            <div id="panel-sections" class="panel-sections"></div>
+            <details id="panel-missing" class="panel-missing"><summary id="panel-missing-count">Fields not received</summary><p id="panel-missing-list"></p></details>
+            <button id="copy-data" class="text-button" type="button">Copy raw data</button>
           </div>
           <div class="panel-footer">
             <div class="panel-source"><span>ADS-B community network</span><span id="panel-source-age">—</span></div>
@@ -106,7 +106,7 @@
 
       <footer class="map-footer">
         <div class="freshness"><span class="freshness-mark"></span><span id="freshness-text">Waiting for first update</span><span id="next-update">Live data</span></div>
-        <span class="coverage">Coverage depends on community receivers</span>
+        <span class="coverage" id="coverage">Coverage depends on community receivers</span>
         <button id="data-sources-button" class="text-button" type="button">Data and sources</button>
       </footer>
 

@@ -15,10 +15,11 @@
 ## Features
 
 - **Live map.** Each aircraft received is drawn as a plane pointing along its heading and colored by altitude.
-- **Aircraft details.** Callsign, registration, type, squawk, altitude, speed, heading, vertical rate, position, and the age of that position.
+- **Every field received.** Speeds, headings, autopilot settings, weather, signal, accuracy, and more, grouped and labeled with units. Fields the aircraft did not send are listed, and the raw record can be copied.
 - **Photos.** A credited photo of the exact aircraft when one is available. Otherwise its type, or the closest variant, in manufacturer livery and labeled as such.
 - **Search.** Find an aircraft by callsign, registration, or ICAO24 code.
 - **Honest status.** Data age, rate limits, empty areas, and connection problems are always shown.
+- **Windows app.** The same map as a native program written in Rust, with no browser or webview inside.
 - **Accessible.** Keyboard control of the map and aircraft, reduced-motion support, and a layout for phones.
 
 <img src="docs/images/airscope-phone.webp" alt="AirScope on a phone, with aircraft details in a bottom sheet" width="300">
@@ -33,10 +34,14 @@
 
 | Key | Action |
 | --- | --- |
-| <kbd>Tab</kbd> | Move to the aircraft on the map |
-| Arrow keys | Move between aircraft |
-| <kbd>Enter</kbd> | Open the aircraft's details |
-| <kbd>Esc</kbd> | Close the details |
+| <kbd>/</kbd> | Search |
+| Arrow keys, <kbd>+</kbd>, <kbd>-</kbd> | Move and zoom the map |
+| <kbd>Home</kbd> | Reset the view |
+| <kbd>Page Up</kbd>, <kbd>Page Down</kbd> | Step through the aircraft |
+| <kbd>Enter</kbd> | Center the selected aircraft |
+| <kbd>Esc</kbd> | Clear the search or close the details |
+
+These work on the website and in the Windows app. On the website, <kbd>Tab</kbd> also reaches the aircraft on the map. The arrow keys then move between them, and <kbd>Enter</kbd> opens one.
 
 ## Run it locally
 
@@ -57,6 +62,19 @@ npm run check   # syntax check
 npm test        # unit tests
 ```
 
+## Windows app
+
+![The AirScope Windows app showing live aircraft over Western Europe](docs/images/airscope-windows.webp)
+
+The app in `desktop/` has the same features as the website and draws its own window and map. It is a single `.exe` that needs no installer. To build it, install [Rust](https://rustup.rs/) and run:
+
+```sh
+cd desktop
+cargo build --release
+```
+
+The program is then at `desktop/target/release/airscope.exe`. It is not code-signed, so Windows may show a warning on other computers.
+
 ## How it works
 
 AirScope is a static site written in plain HTML, CSS, and JavaScript modules, with [MapLibre GL JS](https://maplibre.org/) for the map. GitHub Pages hosts it, and a small Cloudflare Worker relays aircraft requests to adsb.lol.
@@ -65,8 +83,9 @@ AirScope is a static site written in plain HTML, CSS, and JavaScript modules, wi
 | --- | --- |
 | `index.html`, `frontend/` | The web app |
 | `assets/` | Fonts, icon, and manufacturer-livery photos |
+| `desktop/` | The Windows app |
 | `worker/` | The Cloudflare Worker |
-| `scripts/` | The local development server |
+| `scripts/` | The local development server and the photo list export |
 | `tests/` | Unit tests |
 | `docs/` | [Architecture](docs/architecture.md) and [data sources](docs/data-sources.md) |
 
@@ -81,7 +100,7 @@ cd worker
 npx wrangler deploy
 ```
 
-Enter the resulting `https://...workers.dev` address in AirScope's settings to use it in your browser, or change `DEFAULT_WORKER` in `frontend/js/api.js` to use it for every visitor. To accept browser requests from your site only, set `ALLOWED_ORIGIN` in `worker/wrangler.toml` to its origin, such as `https://your-name.github.io`, without a path. Cloudflare's own limits and terms apply.
+Enter the resulting `https://...workers.dev` address in AirScope's settings to use it in your browser or the Windows app, or change `DEFAULT_WORKER` in `frontend/js/api.js` to use it for every visitor. To accept browser requests from your site only, set `ALLOWED_ORIGIN` in `worker/wrangler.toml` to its origin, such as `https://your-name.github.io`, without a path. Cloudflare's own limits and terms apply.
 
 ## Known limitations
 

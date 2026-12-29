@@ -1,0 +1,855 @@
+[
+  {
+    "raw": {
+      "hex": "888138",
+      "type": "adsb_icao",
+      "flight": "HVN11   ",
+      "r": "VN-A893",
+      "t": "A359",
+      "alt_baro": 40000,
+      "alt_geom": 39725,
+      "gs": 400.2,
+      "ias": 261,
+      "tas": 484,
+      "mach": 0.852,
+      "wd": 314,
+      "ws": 98,
+      "oat": -61,
+      "tat": -30,
+      "track": 278.33,
+      "track_rate": 0,
+      "roll": 0.53,
+      "mag_heading": 281.43,
+      "true_heading": 285.08,
+      "baro_rate": 64,
+      "geom_rate": 96,
+      "squawk": "3254",
+      "emergency": "none",
+      "category": "A5",
+      "nav_qnh": 1013.6,
+      "nav_altitude_mcp": 40000,
+      "nav_heading": 281.25,
+      "lat": 49.571365,
+      "lon": 8.242493,
+      "nic": 0,
+      "rc": 0,
+      "seen_pos": 0.085,
+      "gpsOkBefore": 1798528700.1,
+      "gpsOkLat": 49.220032,
+      "gpsOkLon": 10.721811,
+      "version": 2,
+      "nic_baro": 1,
+      "nac_p": 0,
+      "nac_v": 0,
+      "sil": 0,
+      "sil_type": "perhour",
+      "gva": 0,
+      "sda": 2,
+      "alert": 0,
+      "spi": 0,
+      "mlat": [],
+      "tisb": [],
+      "messages": 171716,
+      "seen": 0.1,
+      "rssi": -12.3,
+      "dst": 102.768,
+      "dir": 121.9
+    },
+    "emergency": false,
+    "expected": {
+      "sections": [
+        {
+          "title": "Altitude and speed",
+          "rows": [
+            {
+              "label": "Barometric altitude",
+              "value": "40,000 ft"
+            },
+            {
+              "label": "Geometric altitude",
+              "value": "39,725 ft"
+            },
+            {
+              "label": "Barometric climb rate",
+              "value": "+64 ft/min"
+            },
+            {
+              "label": "Geometric climb rate",
+              "value": "+96 ft/min"
+            },
+            {
+              "label": "Ground speed",
+              "value": "400 kt"
+            },
+            {
+              "label": "Indicated airspeed",
+              "value": "261 kt"
+            },
+            {
+              "label": "True airspeed",
+              "value": "484 kt"
+            },
+            {
+              "label": "Mach",
+              "value": "0.852"
+            }
+          ]
+        },
+        {
+          "title": "Direction",
+          "rows": [
+            {
+              "label": "Ground track",
+              "value": "278°"
+            },
+            {
+              "label": "True heading",
+              "value": "285°"
+            },
+            {
+              "label": "Magnetic heading",
+              "value": "281°"
+            },
+            {
+              "label": "Turn rate",
+              "value": "0.00°/s"
+            },
+            {
+              "label": "Bank angle",
+              "value": "0.5° right"
+            }
+          ]
+        },
+        {
+          "title": "Autopilot settings",
+          "rows": [
+            {
+              "label": "Selected altitude",
+              "value": "40,000 ft"
+            },
+            {
+              "label": "Selected heading",
+              "value": "281°"
+            },
+            {
+              "label": "Altimeter setting",
+              "value": "1,013.6 hPa"
+            }
+          ]
+        },
+        {
+          "title": "Weather, calculated",
+          "rows": [
+            {
+              "label": "Wind from",
+              "value": "314°"
+            },
+            {
+              "label": "Wind speed",
+              "value": "98 kt"
+            },
+            {
+              "label": "Outside air",
+              "value": "-61 °C"
+            },
+            {
+              "label": "Total air",
+              "value": "-30 °C"
+            }
+          ]
+        },
+        {
+          "title": "Identity and status",
+          "rows": [
+            {
+              "label": "Category",
+              "value": "A5, heavy"
+            },
+            {
+              "label": "Emergency",
+              "value": "None"
+            },
+            {
+              "label": "Alert",
+              "value": "No"
+            },
+            {
+              "label": "Ident",
+              "value": "No"
+            },
+            {
+              "label": "ADS-B version",
+              "value": "2"
+            }
+          ]
+        },
+        {
+          "title": "Position",
+          "rows": [
+            {
+              "label": "Coordinates",
+              "value": "49.5714, 8.2425"
+            },
+            {
+              "label": "Position age at update",
+              "value": "0.1 s"
+            },
+            {
+              "label": "Distance from map center",
+              "value": "102.8 nmi"
+            },
+            {
+              "label": "Bearing from map center",
+              "value": "122°"
+            },
+            {
+              "label": "GPS last reliable",
+              "value": "2026-12-29 07:18 UTC"
+            },
+            {
+              "label": "GPS last reliable at",
+              "value": "49.2200, 10.7218"
+            }
+          ]
+        },
+        {
+          "title": "Reception",
+          "rows": [
+            {
+              "label": "Source",
+              "value": "ADS-B transponder"
+            },
+            {
+              "label": "Signal strength",
+              "value": "-12.3 dBFS"
+            },
+            {
+              "label": "Messages received",
+              "value": "171,716"
+            },
+            {
+              "label": "Last message at update",
+              "value": "0.1 s"
+            },
+            {
+              "label": "From multilateration",
+              "value": "None"
+            },
+            {
+              "label": "From TIS-B",
+              "value": "None"
+            }
+          ]
+        },
+        {
+          "title": "Accuracy and integrity",
+          "rows": [
+            {
+              "label": "Position accuracy (NACp)",
+              "value": "0, unknown"
+            },
+            {
+              "label": "Velocity accuracy (NACv)",
+              "value": "0, unknown"
+            },
+            {
+              "label": "Altitude accuracy (GVA)",
+              "value": "0, unknown"
+            },
+            {
+              "label": "Position integrity (NIC)",
+              "value": "0"
+            },
+            {
+              "label": "Containment radius",
+              "value": "Unknown"
+            },
+            {
+              "label": "Altitude cross-check",
+              "value": "1, checked"
+            },
+            {
+              "label": "Source integrity (SIL)",
+              "value": "0, unknown"
+            },
+            {
+              "label": "SIL basis",
+              "value": "Per flight hour"
+            },
+            {
+              "label": "Design assurance (SDA)",
+              "value": "2, 1 in 100,000"
+            }
+          ]
+        }
+      ],
+      "missing": [
+        "Calculated track",
+        "FMS altitude",
+        "Modes on",
+        "Aircraft",
+        "Collision advisory",
+        "Database flags",
+        "Last known position",
+        "Estimated position"
+      ]
+    }
+  },
+  {
+    "raw": {
+      "hex": "0d085d",
+      "type": "adsb_icao",
+      "flight": "AMX021  ",
+      "r": "XA-AMR",
+      "t": "B788",
+      "alt_baro": 38975,
+      "alt_geom": 39075,
+      "gs": 570,
+      "track": 58.12,
+      "baro_rate": 0,
+      "geom_rate": -64,
+      "squawk": "3243",
+      "emergency": "none",
+      "category": "A5",
+      "nav_qnh": 1012.8,
+      "nav_altitude_mcp": 39008,
+      "nav_heading": 66.09,
+      "nav_modes": [
+        "autopilot",
+        "vnav",
+        "lnav",
+        "tcas"
+      ],
+      "lat": 38.065253,
+      "lon": -77.334197,
+      "nic": 8,
+      "rc": 186,
+      "seen_pos": 0.325,
+      "version": 2,
+      "nic_baro": 1,
+      "nac_p": 9,
+      "nac_v": 1,
+      "sil": 3,
+      "sil_type": "perhour",
+      "gva": 2,
+      "sda": 2,
+      "alert": 0,
+      "spi": 0,
+      "mlat": [
+        "baro_rate"
+      ],
+      "tisb": [],
+      "messages": 103592,
+      "seen": 0.1,
+      "rssi": -14.1,
+      "dst": 217.071,
+      "dir": 226.6
+    },
+    "emergency": false,
+    "expected": {
+      "sections": [
+        {
+          "title": "Altitude and speed",
+          "rows": [
+            {
+              "label": "Barometric altitude",
+              "value": "38,975 ft"
+            },
+            {
+              "label": "Geometric altitude",
+              "value": "39,075 ft"
+            },
+            {
+              "label": "Barometric climb rate",
+              "value": "0 ft/min"
+            },
+            {
+              "label": "Geometric climb rate",
+              "value": "-64 ft/min"
+            },
+            {
+              "label": "Ground speed",
+              "value": "570 kt"
+            }
+          ]
+        },
+        {
+          "title": "Direction",
+          "rows": [
+            {
+              "label": "Ground track",
+              "value": "58°"
+            }
+          ]
+        },
+        {
+          "title": "Autopilot settings",
+          "rows": [
+            {
+              "label": "Selected altitude",
+              "value": "39,008 ft"
+            },
+            {
+              "label": "Selected heading",
+              "value": "66°"
+            },
+            {
+              "label": "Altimeter setting",
+              "value": "1,012.8 hPa"
+            },
+            {
+              "label": "Modes on",
+              "value": "Autopilot, VNAV, LNAV, TCAS"
+            }
+          ]
+        },
+        {
+          "title": "Identity and status",
+          "rows": [
+            {
+              "label": "Category",
+              "value": "A5, heavy"
+            },
+            {
+              "label": "Emergency",
+              "value": "None"
+            },
+            {
+              "label": "Alert",
+              "value": "No"
+            },
+            {
+              "label": "Ident",
+              "value": "No"
+            },
+            {
+              "label": "ADS-B version",
+              "value": "2"
+            }
+          ]
+        },
+        {
+          "title": "Position",
+          "rows": [
+            {
+              "label": "Coordinates",
+              "value": "38.0653, -77.3342"
+            },
+            {
+              "label": "Position age at update",
+              "value": "0.3 s"
+            },
+            {
+              "label": "Distance from map center",
+              "value": "217.1 nmi"
+            },
+            {
+              "label": "Bearing from map center",
+              "value": "227°"
+            }
+          ]
+        },
+        {
+          "title": "Reception",
+          "rows": [
+            {
+              "label": "Source",
+              "value": "ADS-B transponder"
+            },
+            {
+              "label": "Signal strength",
+              "value": "-14.1 dBFS"
+            },
+            {
+              "label": "Messages received",
+              "value": "103,592"
+            },
+            {
+              "label": "Last message at update",
+              "value": "0.1 s"
+            },
+            {
+              "label": "From multilateration",
+              "value": "baro_rate"
+            },
+            {
+              "label": "From TIS-B",
+              "value": "None"
+            }
+          ]
+        },
+        {
+          "title": "Accuracy and integrity",
+          "rows": [
+            {
+              "label": "Position accuracy (NACp)",
+              "value": "9, under 30 m"
+            },
+            {
+              "label": "Velocity accuracy (NACv)",
+              "value": "1, under 10 m/s"
+            },
+            {
+              "label": "Altitude accuracy (GVA)",
+              "value": "2, under 45 m"
+            },
+            {
+              "label": "Position integrity (NIC)",
+              "value": "8"
+            },
+            {
+              "label": "Containment radius",
+              "value": "186 m"
+            },
+            {
+              "label": "Altitude cross-check",
+              "value": "1, checked"
+            },
+            {
+              "label": "Source integrity (SIL)",
+              "value": "3, 1 in 10 million"
+            },
+            {
+              "label": "SIL basis",
+              "value": "Per flight hour"
+            },
+            {
+              "label": "Design assurance (SDA)",
+              "value": "2, 1 in 100,000"
+            }
+          ]
+        }
+      ],
+      "missing": [
+        "Indicated airspeed",
+        "True airspeed",
+        "Mach",
+        "Calculated track",
+        "True heading",
+        "Magnetic heading",
+        "Turn rate",
+        "Bank angle",
+        "FMS altitude",
+        "Wind from",
+        "Wind speed",
+        "Outside air",
+        "Total air",
+        "Aircraft",
+        "Collision advisory",
+        "Database flags",
+        "Last known position",
+        "Estimated position",
+        "GPS last reliable",
+        "GPS last reliable at"
+      ]
+    }
+  },
+  {
+    "raw": {
+      "hex": "~2a1b3c",
+      "type": "tisb_other",
+      "alt_baro": "ground",
+      "gs": 0.5,
+      "mach": 0.4995,
+      "track": 359.6,
+      "track_rate": -0.03,
+      "roll": -12.35,
+      "baro_rate": -1250,
+      "geom_rate": 0,
+      "category": "D3",
+      "emergency": "nordo",
+      "squawk": "7600",
+      "dbFlags": 9,
+      "nav_modes": [],
+      "mlat": [
+        "lat",
+        "lon"
+      ],
+      "tisb": [],
+      "alert": 1,
+      "spi": 0,
+      "version": 7,
+      "nac_p": 11,
+      "sil_type": "other",
+      "lastPosition": {
+        "lat": -0.5,
+        "lon": 179.99999,
+        "nic": 8,
+        "rc": 186,
+        "seen_pos": 75.25
+      },
+      "rr_lat": 50,
+      "rr_lon": -6.1,
+      "acas_ra": {
+        "ARA": "1000000"
+      },
+      "desc": " BOEING 737-800 ",
+      "oat": -0.4,
+      "messages": 1234567,
+      "newField": "x",
+      "another": [
+        1,
+        2
+      ],
+      "calc_track": 12
+    },
+    "emergency": true,
+    "expected": {
+      "sections": [
+        {
+          "title": "Altitude and speed",
+          "rows": [
+            {
+              "label": "Barometric altitude",
+              "value": "On ground"
+            },
+            {
+              "label": "Barometric climb rate",
+              "value": "-1,250 ft/min"
+            },
+            {
+              "label": "Geometric climb rate",
+              "value": "0 ft/min"
+            },
+            {
+              "label": "Ground speed",
+              "value": "1 kt"
+            },
+            {
+              "label": "Mach",
+              "value": "0.499"
+            }
+          ]
+        },
+        {
+          "title": "Direction",
+          "rows": [
+            {
+              "label": "Ground track",
+              "value": "0°"
+            },
+            {
+              "label": "Calculated track",
+              "value": "12°"
+            },
+            {
+              "label": "Turn rate",
+              "value": "-0.03°/s"
+            },
+            {
+              "label": "Bank angle",
+              "value": "12.3° left"
+            }
+          ]
+        },
+        {
+          "title": "Autopilot settings",
+          "rows": [
+            {
+              "label": "Modes on",
+              "value": "None"
+            }
+          ]
+        },
+        {
+          "title": "Weather, calculated",
+          "rows": [
+            {
+              "label": "Outside air",
+              "value": "0 °C"
+            }
+          ]
+        },
+        {
+          "title": "Identity and status",
+          "rows": [
+            {
+              "label": "Aircraft",
+              "value": "BOEING 737-800"
+            },
+            {
+              "label": "Category",
+              "value": "D3"
+            },
+            {
+              "label": "Emergency",
+              "value": "No radio"
+            },
+            {
+              "label": "Alert",
+              "value": "Yes"
+            },
+            {
+              "label": "Ident",
+              "value": "No"
+            },
+            {
+              "label": "Collision advisory",
+              "value": "{\"ARA\":\"1000000\"}"
+            },
+            {
+              "label": "Database flags",
+              "value": "Military, LADD"
+            },
+            {
+              "label": "ADS-B version",
+              "value": "7"
+            }
+          ]
+        },
+        {
+          "title": "Position",
+          "rows": [
+            {
+              "label": "Last known position",
+              "value": "-0.5000, 180.0000, 75 s old"
+            },
+            {
+              "label": "Estimated position",
+              "value": "50.0000, -6.1000"
+            }
+          ]
+        },
+        {
+          "title": "Reception",
+          "rows": [
+            {
+              "label": "Source",
+              "value": "TIS-B, non-ICAO address"
+            },
+            {
+              "label": "Messages received",
+              "value": "1,234,567"
+            },
+            {
+              "label": "From multilateration",
+              "value": "lat, lon"
+            },
+            {
+              "label": "From TIS-B",
+              "value": "None"
+            }
+          ]
+        },
+        {
+          "title": "Accuracy and integrity",
+          "rows": [
+            {
+              "label": "Position accuracy (NACp)",
+              "value": "11, under 3 m"
+            },
+            {
+              "label": "SIL basis",
+              "value": "other"
+            }
+          ]
+        },
+        {
+          "title": "Other fields",
+          "rows": [
+            {
+              "label": "another",
+              "value": "[1,2]"
+            },
+            {
+              "label": "newField",
+              "value": "x"
+            }
+          ]
+        }
+      ],
+      "missing": [
+        "Geometric altitude",
+        "Indicated airspeed",
+        "True airspeed",
+        "True heading",
+        "Magnetic heading",
+        "Selected altitude",
+        "FMS altitude",
+        "Selected heading",
+        "Altimeter setting",
+        "Wind from",
+        "Wind speed",
+        "Total air",
+        "Coordinates",
+        "Position age at update",
+        "Distance from map center",
+        "Bearing from map center",
+        "GPS last reliable",
+        "GPS last reliable at",
+        "Signal strength",
+        "Last message at update",
+        "Velocity accuracy (NACv)",
+        "Altitude accuracy (GVA)",
+        "Position integrity (NIC)",
+        "Containment radius",
+        "Altitude cross-check",
+        "Source integrity (SIL)",
+        "Design assurance (SDA)"
+      ]
+    }
+  },
+  {
+    "raw": {},
+    "emergency": false,
+    "expected": {
+      "sections": [],
+      "missing": [
+        "Barometric altitude",
+        "Geometric altitude",
+        "Barometric climb rate",
+        "Geometric climb rate",
+        "Ground speed",
+        "Indicated airspeed",
+        "True airspeed",
+        "Mach",
+        "Ground track",
+        "Calculated track",
+        "True heading",
+        "Magnetic heading",
+        "Turn rate",
+        "Bank angle",
+        "Selected altitude",
+        "FMS altitude",
+        "Selected heading",
+        "Altimeter setting",
+        "Modes on",
+        "Wind from",
+        "Wind speed",
+        "Outside air",
+        "Total air",
+        "Aircraft",
+        "Category",
+        "Emergency",
+        "Alert",
+        "Ident",
+        "Collision advisory",
+        "Database flags",
+        "ADS-B version",
+        "Coordinates",
+        "Position age at update",
+        "Distance from map center",
+        "Bearing from map center",
+        "Last known position",
+        "Estimated position",
+        "GPS last reliable",
+        "GPS last reliable at",
+        "Source",
+        "Signal strength",
+        "Messages received",
+        "Last message at update",
+        "From multilateration",
+        "From TIS-B",
+        "Position accuracy (NACp)",
+        "Velocity accuracy (NACv)",
+        "Altitude accuracy (GVA)",
+        "Position integrity (NIC)",
+        "Containment radius",
+        "Altitude cross-check",
+        "Source integrity (SIL)",
+        "SIL basis",
+        "Design assurance (SDA)"
+      ]
+    }
+  }
+]

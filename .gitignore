@@ -3,3 +3,4 @@ Thumbs.db
 .wrangler/
 .dev.vars
 node_modules/
+desktop/target/

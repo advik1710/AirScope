@@ -1,0 +1,31 @@
+[package]
+name = "airscope"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Live aircraft map built on community ADS-B data"
+repository = "https://github.com/advik1710/AirScope"
+publish = false
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "glow", "links", "system_fonts"] }
+egui = { version = "0.38", default-features = false }
+ureq = { version = "3.6", default-features = false, features = ["native-tls", "gzip"] }
+serde_json = "1"
+earcutr = "0.5"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+windows = { version = "0.62", features = ["Devices_Geolocation"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[features]
+# Development only: drives the window and saves screenshots. See src/capture.rs.
+capture = []
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
