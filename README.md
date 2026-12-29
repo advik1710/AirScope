@@ -5,7 +5,7 @@
 
 **See the skies differently.** AirScope is a free, open-source map of live aircraft, built on community ADS-B data and open maps. No account, no ads, no tracking.
 
-**[Open AirScope](https://advik1710.github.io/AirScope/)**
+**[Open the live map](https://advik1710.github.io/AirScope/map.html)** · **[Download for Windows](https://github.com/advik1710/AirScope/releases/latest/download/airscope.exe)** · [Home page](https://advik1710.github.io/AirScope/)
 
 ![AirScope showing live aircraft over Western Europe, with one aircraft's details open](docs/images/airscope-desktop.webp)
 
@@ -53,7 +53,7 @@ cd AirScope
 npm run serve
 ```
 
-Then open <http://localhost:8000>. Opening `index.html` directly as a file will not work, because JavaScript modules need an HTTP server.
+Then open <http://localhost:8000>. Opening the pages directly as files will not work, because JavaScript modules need an HTTP server.
 
 Before submitting a change, run:
 
@@ -66,7 +66,7 @@ npm test        # unit tests
 
 ![The AirScope Windows app showing live aircraft over Western Europe](docs/images/airscope-windows.webp)
 
-The app in `desktop/` has the same features as the website and draws its own window and map. It is a single `.exe` that needs no installer. To build it, install [Rust](https://rustup.rs/) and run:
+The app in `desktop/` has the same features as the website and draws its own window and map. It is a single `.exe` that needs no installer. [Download it](https://github.com/advik1710/AirScope/releases/latest/download/airscope.exe), or build it yourself: install [Rust](https://rustup.rs/) and run:
 
 ```sh
 cd desktop
@@ -81,8 +81,10 @@ AirScope is a static site written in plain HTML, CSS, and JavaScript modules, wi
 
 | Path | Contents |
 | --- | --- |
-| `index.html`, `frontend/` | The web app |
-| `assets/` | Fonts, icon, and manufacturer-livery photos |
+| `index.html` | The home page |
+| `map.html` | The live map |
+| `frontend/` | Styles and scripts for both pages |
+| `assets/` | Fonts, icon, manufacturer-livery photos, and the ascii.js library |
 | `desktop/` | The Windows app |
 | `worker/` | The Cloudflare Worker |
 | `scripts/` | The local development server and the photo list export |
@@ -125,5 +127,6 @@ Bug reports and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIB
 | [Wikimedia Commons](https://commons.wikimedia.org/) | Manufacturer-livery photos | [Listed per photo](assets/aircraft/CREDITS.md) |
 | [IBM Plex](https://github.com/IBM/plex) | Fonts | [SIL OFL 1.1](assets/fonts/OFL.txt) |
 | [Lucide](https://lucide.dev/) | Icons | [ISC](https://lucide.dev/license) |
+| [ascii.rest](https://github.com/bas3line/ascii) | Character art on the home page | MIT, notice in `assets/vendor/ascii.js` |
 
 AirScope's own code is released under the [MIT License](LICENSE). That license does not cover the third-party data, maps, photos, fonts, icons, or libraries above. The screenshots include manufacturer-livery photos, credited in the image. See [data sources](docs/data-sources.md) for details.
