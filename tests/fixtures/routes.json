@@ -1,0 +1,30 @@
+{
+  "paths": [
+    { "callsign": " baw593 ", "path": "BA/BAW593.json" },
+    { "callsign": "LGL94LC", "path": "LG/LGL94LC.json" },
+    { "callsign": "N123AB", "path": null },
+    { "callsign": "REACH12", "path": null },
+    { "callsign": "../BAW1", "path": null },
+    { "callsign": "", "path": null },
+    { "callsign": null, "path": null }
+  ],
+  "airports": {
+    "VCE": { "lat": 45.505, "lon": 12.352 },
+    "LHR": { "lat": 51.471, "lon": -0.462 },
+    "SXR": { "lat": 33.987, "lon": 74.774 },
+    "DEL": { "lat": 28.567, "lon": 77.103 },
+    "GOI": { "lat": 15.381, "lon": 73.831 }
+  },
+  "legs": [
+    { "name": "on the way", "stops": ["VCE", "LHR"], "aircraft": { "lat": 48.8, "lon": 6.5, "heading": 300, "altitude": 36000 }, "leg": ["VCE", "LHR"] },
+    { "name": "still turning after takeoff", "stops": ["VCE", "LHR"], "aircraft": { "lat": 45.45, "lon": 12.4, "heading": 120, "altitude": 2000 }, "leg": ["VCE", "LHR"] },
+    { "name": "far from the route", "stops": ["VCE", "LHR"], "aircraft": { "lat": 40.6, "lon": -73.8, "heading": 90, "altitude": 30000 }, "leg": null },
+    { "name": "first leg of two", "stops": ["SXR", "DEL", "GOI"], "aircraft": { "lat": 31.5, "lon": 75.9, "heading": 160, "altitude": 33000 }, "leg": ["SXR", "DEL"] },
+    { "name": "second leg of two", "stops": ["SXR", "DEL", "GOI"], "aircraft": { "lat": 22.0, "lon": 75.4, "heading": 195, "altitude": 35000 }, "leg": ["DEL", "GOI"] },
+    { "name": "outbound of a return trip", "stops": ["DEL", "GOI", "DEL"], "aircraft": { "lat": 22.0, "lon": 75.4, "heading": 195, "altitude": 35000 }, "leg": ["DEL", "GOI"] },
+    { "name": "return of a return trip", "stops": ["DEL", "GOI", "DEL"], "aircraft": { "lat": 22.0, "lon": 75.4, "heading": 12, "altitude": 35000 }, "leg": ["GOI", "DEL"] },
+    { "name": "parked at the stop", "stops": ["SXR", "DEL", "GOI"], "aircraft": { "lat": 28.567, "lon": 77.103, "heading": 90, "altitude": "ground" }, "leg": null },
+    { "name": "parked before departure", "stops": ["VCE", "LHR"], "aircraft": { "lat": 45.505, "lon": 12.352, "altitude": "ground" }, "leg": ["VCE", "LHR"] },
+    { "name": "same airport twice", "stops": ["LHR", "LHR"], "aircraft": { "lat": 51.471, "lon": -0.462, "heading": 90, "altitude": 1000 }, "leg": null }
+  ]
+}

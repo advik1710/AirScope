@@ -17,6 +17,8 @@
 - **Live map.** Each aircraft received is drawn as a plane pointing along its heading and colored by altitude.
 - **Every field received.** Speeds, headings, autopilot settings, weather, signal, accuracy, and more, grouped and labeled with units. Fields the aircraft did not send are listed, and the raw record can be copied.
 - **Photos.** A credited photo of the exact aircraft when one is available. Otherwise its type, or the closest variant, in manufacturer livery and labeled as such.
+- **Routes.** The departure and arrival airports listed for the aircraft's callsign, when they fit its position.
+- **Airports.** Pins for large airports appear as you zoom in, then medium ones, then small airfields, with names up close.
 - **Search.** Find an aircraft by callsign, registration, or ICAO24 code.
 - **Honest status.** Data age, rate limits, empty areas, and connection problems are always shown.
 - **Windows app.** The same map as a native program written in Rust, with no browser or webview inside.
@@ -112,11 +114,11 @@ AirScope is a static site written in plain HTML, CSS, and JavaScript modules, wi
 | `index.html` | The home page |
 | `map.html` | The live map |
 | `frontend/` | Styles and scripts for both pages |
-| `assets/` | Fonts, icon, manufacturer-livery photos, and the ascii.js library |
+| `assets/` | Fonts, icon, airport lists, manufacturer-livery photos, and the ascii.js library |
 | `desktop/` | The Windows app |
 | `android/` | The Android app |
 | `worker/` | The Cloudflare Worker |
-| `scripts/` | The local development server and the photo list export |
+| `scripts/` | The local development server and the photo and airport list exports |
 | `tests/` | Unit tests |
 | `docs/` | [Architecture](docs/architecture.md) and [data sources](docs/data-sources.md) |
 
@@ -140,7 +142,8 @@ Enter the resulting `https://...workers.dev` address in AirScope's settings to u
 - Callsigns must match exactly.
 - An empty map does not mean an empty sky. Aircraft appear only if they broadcast a position and a receiver picks it up.
 - Not every aircraft or type has a photo. AirScope then shows a silhouette.
-- Flight routes and history are not available.
+- Routes are looked up by callsign, not sent by the aircraft, so they can be missing or wrong. Most private and military flights have none.
+- Flight history is not available.
 
 ## Contributing
 
@@ -154,6 +157,8 @@ Bug reports and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIB
 | [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://www.openmaptiles.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright) | Map | Provider terms; map data © OpenStreetMap contributors, ODbL |
 | [Planespotters.net](https://www.planespotters.net/) | Photos of exact aircraft | Copyright of each credited photographer |
 | [Wikimedia Commons](https://commons.wikimedia.org/) | Manufacturer-livery photos | [Listed per photo](assets/aircraft/CREDITS.md) |
+| [Virtual Radar Server standing data](https://github.com/vradarserver/standing-data), served by adsb.lol | Routes | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [OurAirports](https://ourairports.com/data/) | Airport pins | Public domain |
 | [IBM Plex](https://github.com/IBM/plex) | Fonts | [SIL OFL 1.1](assets/fonts/OFL.txt) |
 | [Lucide](https://lucide.dev/) | Icons | [ISC](https://lucide.dev/license) |
 | [ascii.rest](https://github.com/bas3line/ascii) | Character art on the home page | MIT, notice in `assets/vendor/ascii.js` |

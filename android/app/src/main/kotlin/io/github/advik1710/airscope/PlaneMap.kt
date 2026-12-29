@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
 import android.os.SystemClock
 import android.view.animation.LinearInterpolator
 import androidx.compose.runtime.Composable
@@ -25,8 +26,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.hypot
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdate
@@ -66,11 +69,12 @@ fun PlaneMapView(model: AppModel, shift: DpOffset, modifier: Modifier = Modifier
     AndroidView(factory = { map.view }, modifier = modifier)
 }
 
-private class PlaneMap(context: Context, private val model: AppModel, private val shift: () -> DpOffset) {
+private class PlaneMap(private val context: Context, private val model: AppModel, private val shift: () -> DpOffset) {
     private val density = context.resources.displayMetrics.density
     private val densityDpi = context.resources.displayMetrics.densityDpi
     private val ready = CompletableDeferred<MapLibreMap>()
     private var source: GeoJsonSource? = null
+    private var airports = emptyMap<String, GeoJsonSource>()
     private var planes = emptyList<Aircraft>()
     private var selected: String? = null
     private var drawn = emptyMap<String, Spot>()
@@ -114,6 +118,7 @@ private class PlaneMap(context: Context, private val model: AppModel, private va
         closed = true
         glider?.cancel()
         source = null
+        airports = emptyMap()
         if (resumed) view.onPause()
         if (started) view.onStop()
         view.onDestroy()
@@ -121,7 +126,21 @@ private class PlaneMap(context: Context, private val model: AppModel, private va
 
     suspend fun run(): Unit = coroutineScope {
         val map = ready.await()
+        val airportData = mutableMapOf<String, String>()
+        suspend fun showAirports() {
+            for ((name, zoom) in listOf(AIRPORTS to AirportSize.LARGE.zoom, AIRFIELDS to AirportSize.SMALL.zoom)) {
+                if (map.cameraPosition.zoom < zoom || name !in airports) continue
+                val data = airportData[name] ?: withContext(Dispatchers.Default) {
+                    airportGeoJson(context.assets.open("$name.json").use { it.readBytes().decodeToString() })
+                }
+                airportData[name] = data
+                // Each source is filled once. A new map style brings new, empty ones.
+                airports[name]?.setGeoJson(data)
+                airports = airports - name
+            }
+        }
         map.addOnCameraIdleListener {
+            launch { showAirports() }
             val position = map.cameraPosition
             position.target?.let { model.cameraStopped(Area(it.latitude, wrapLongitude(it.longitude), position.zoom)) }
         }
@@ -133,7 +152,14 @@ private class PlaneMap(context: Context, private val model: AppModel, private va
         launch {
             snapshotFlow { model.mapStyle }.collect { style ->
                 source = null
-                map.setStyle(Style.Builder().fromJson(style ?: BLANK_STYLE)) { if (!closed) install(it) }
+                airports = emptyMap()
+                map.setStyle(Style.Builder().fromJson(style ?: BLANK_STYLE)) {
+                    if (closed) return@setStyle
+                    // The blank style has no font for the airport codes.
+                    if (style != null) installAirports(it)
+                    install(it)
+                    launch { showAirports() }
+                }
             }
         }
         launch {
@@ -218,6 +244,50 @@ private class PlaneMap(context: Context, private val model: AppModel, private va
         }))
     }
 
+    private fun installAirports(style: Style) {
+        style.addImage(PIN, pin())
+        airports = listOf(AIRPORTS, AIRFIELDS).associateWith { GeoJsonSource(it) }
+        airports.values.forEach(style::addSource)
+        val code = Expression.get("code")
+        // Larger airports are added last, so they are drawn on top.
+        for (size in AirportSize.entries.reversed()) {
+            val layer = SymbolLayer("airports-${size.name}", if (size == AirportSize.SMALL) AIRFIELDS else AIRPORTS)
+            layer.minZoom = size.zoom
+            style.addLayer(layer.withFilter(Expression.eq(Expression.get("size"), Expression.literal(size.ordinal))).withProperties(
+                PropertyFactory.iconImage(PIN), PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true),
+                PropertyFactory.iconSize(if (size == AirportSize.SMALL) 0.75f else 1f),
+                PropertyFactory.textField(Expression.step(
+                    Expression.zoom(), code,
+                    Expression.stop(AIRPORT_NAME_ZOOM, Expression.concat(code, Expression.literal("\n"), Expression.get("name"))),
+                )),
+                PropertyFactory.textFont(arrayOf("Noto Sans Regular")), PropertyFactory.textSize(11f),
+                PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP), PropertyFactory.textOffset(arrayOf(0f, 0.2f)),
+                PropertyFactory.textMaxWidth(12f), PropertyFactory.textOptional(true),
+                PropertyFactory.textColor(PIN_COLOR), PropertyFactory.textHaloColor(Palette.Deep.toArgb()), PropertyFactory.textHaloWidth(1.2f),
+            ))
+        }
+    }
+
+    /** A pin whose tip marks the airport, the same shape as on the website. */
+    private fun pin(): Bitmap {
+        val bitmap = Bitmap.createBitmap((16 * density).toInt(), (20 * density).toInt(), Bitmap.Config.ARGB_8888)
+        bitmap.density = densityDpi
+        val path = android.graphics.Path().apply {
+            arcTo(RectF(2f, 2f, 14f, 14f), 153f, 234f)
+            lineTo(8f, 19f)
+            close()
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 2f; strokeJoin = Paint.Join.ROUND }
+        Canvas(bitmap).apply {
+            scale(this@PlaneMap.density, this@PlaneMap.density)
+            drawPath(path, paint.apply { style = Paint.Style.STROKE; color = Palette.Deep.toArgb() })
+            drawPath(path, paint.apply { style = Paint.Style.FILL; color = PIN_COLOR })
+            drawCircle(8f, 8f, 2.25f, paint.apply { color = Palette.Deep.toArgb() })
+        }
+        return bitmap
+    }
+
     private fun install(style: Style) {
         for (band in Band.entries) {
             val color = Palette.altitude(band).toArgb()
@@ -270,5 +340,7 @@ private class PlaneMap(context: Context, private val model: AppModel, private va
     private companion object {
         const val PLANES = "planes"
         const val SELECTED = "SELECTED"
+        const val PIN = "airport-pin"
+        const val PIN_COLOR = 0xFFD6D6DA.toInt()
     }
 }

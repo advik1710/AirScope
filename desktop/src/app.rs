@@ -1,8 +1,10 @@
 //! The window: top bar, map with aircraft, details panel, status bar and dialogs.
+use crate::airports::Airports;
 use crate::api::{self, Aircraft, Altitude, Command, Event, Failure};
 use crate::fields::{self, Section};
 use crate::map::{self, MapView, World};
 use crate::photos::{Photos, State};
+use crate::routes::{Routes, Stop};
 use crate::{location, settings};
 use crate::theme::{self, Icon};
 use crate::tiles::Tiles;
@@ -35,6 +37,7 @@ struct Details { hex: String, received: Instant, sections: Vec<Section>, missing
 pub struct App {
     pub map: MapView,
     photos: Photos,
+    routes: Routes,
     nearby: Sender<Command>,
     searches: Sender<Command>,
     events: Receiver<Event>,
@@ -100,8 +103,9 @@ impl App {
             nearby: worker(),
             searches: worker(),
             events,
-            map: MapView::new(Tiles::new(wake.clone()), reduced_motion),
-            photos: Photos::new(wake),
+            map: MapView::new(Tiles::new(wake.clone()), Airports::load(wake.clone()), reduced_motion),
+            photos: Photos::new(wake.clone()),
+            routes: Routes::new(wake),
             list: Vec::new(), pinned: None, area: (HOME.0, HOME.1, 0), selected: None, glides: HashMap::new(), filter: Filter::All, details: None, show_missing: false, scroll_to: None, flight: None, locating: None,
             sequence: 0, loading: false, failure: None, loaded_at: None, refresh_at: Instant::now(), paused_until: None,
             query: String::new(), search: Search::Idle, search_sequence: 0, search_at: None, search_open: false, search_focused: false, search_cache: HashMap::new(), highlighted: None,
@@ -556,6 +560,7 @@ impl App {
             self.details = Some(Details { hex: aircraft.hex.clone(), received: aircraft.received, sections, missing, emergency: fields::is_emergency(&aircraft.raw) });
         }
         self.photos.show(ui.ctx(), &aircraft);
+        self.routes.show(&aircraft);
 
         let rect = ui.max_rect();
         ui.painter().vline(rect.left() + 0.5, rect.y_range(), Stroke::new(1.0, theme::LINE));
@@ -587,6 +592,10 @@ impl App {
         ui.add_space(16.0);
         let emergency = self.details.as_ref().is_some_and(|details| details.emergency);
         flight_strip(ui, aircraft, emergency);
+        ui.add_space(8.0);
+        let leg = self.routes.leg(aircraft);
+        if let Some((from, to)) = leg { route_strip(ui, from, to); ui.add_space(8.0); }
+        paragraph(ui, if self.routes.loading { "Looking for a route" } else if leg.is_some() { "Looked up from the callsign, so it may be wrong" } else { "No route found" });
         ui.add_space(8.0);
 
         let code = aircraft.hex.to_uppercase();
@@ -951,6 +960,25 @@ fn flight_strip(ui: &mut Ui, aircraft: &Aircraft, emergency: bool) {
     describe(&response, Role::Label, &spoken.join(", "));
 }
 
+/// Departure and arrival side by side, on the same paper as the flight strip.
+fn route_strip(ui: &mut Ui, from: &Stop, to: &Stop) {
+    let width = ui.available_width();
+    let column = width / 2.0;
+    let names = [from, to].map(|stop| ui.painter().layout(stop.name.clone(), theme::sans(12.0), theme::INK_2, column - 20.0));
+    let height = 54.0 + names.iter().map(|name| name.size().y).fold(0.0, f32::max) + 8.0;
+    let (rect, response) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
+    let painter = ui.painter();
+    painter.rect_filled(rect, 4.0, theme::PAPER);
+    painter.vline(rect.left() + column, rect.y_range(), Stroke::new(1.0, theme::PAPER_LINE));
+    for (index, ((label, stop), name)) in [("From", from), ("To", to)].into_iter().zip(names).enumerate() {
+        let corner = rect.min + vec2(column * index as f32 + 12.0, 0.0);
+        painter.text(corner + vec2(0.0, 7.0), Align2::LEFT_TOP, label, theme::sans(12.0), theme::INK_2);
+        painter.text(corner + vec2(0.0, 37.0), Align2::LEFT_CENTER, &stop.code, theme::mono_medium(22.0), theme::INK);
+        painter.galley(corner + vec2(0.0, 54.0), name, theme::INK_2);
+    }
+    describe(&response, Role::Label, &format!("From: {}, {}, To: {}, {}", from.code, from.name, to.code, to.name));
+}
+
 fn text_block(ui: &mut Ui, title: &str, body: &str, links: &[(&str, &str)]) {
     if !title.is_empty() { ui.label(RichText::new(title).font(theme::medium(14.0)).color(theme::TEXT)); ui.add_space(4.0); }
     ui.add(egui::Label::new(RichText::new(body).font(theme::sans(14.0)).color(theme::TEXT_2).line_height(Some(21.0))).wrap());
@@ -994,6 +1022,7 @@ fn sources(ui: &mut Ui) {
     text_block(ui, "Aircraft data", "ADS-B and Mode S reports gathered by volunteer receivers, under the Open Database License 1.0. The center of the map, or what you search for, is sent to adsb.lol, directly or through your own Cloudflare Worker.", &[("adsb.lol", "https://www.adsb.lol/docs/open-data/api"), ("ODbL 1.0", "https://opendatacommons.org/licenses/odbl/1-0/")]);
     text_block(ui, "Map", "Map tiles from OpenFreeMap in the OpenMapTiles format, with data from OpenStreetMap contributors.", &[("OpenFreeMap", "https://openfreemap.org"), ("OpenMapTiles", "https://www.openmaptiles.org/"), ("OpenStreetMap", "https://www.openstreetmap.org/copyright")]);
     text_block(ui, "Photos", "Opening an aircraft sends its registration or ICAO24 code to Planespotters.net to look for a photo. If there is none, a built-in photo of the type in its manufacturer's livery is shown.", &[("Planespotters.net", "https://www.planespotters.net/"), ("Built-in photo credits", "https://github.com/advik1710/AirScope/blob/main/assets/aircraft/CREDITS.md")]);
+    text_block(ui, "Routes and airports", "Opening an aircraft sends its callsign to adsb.lol to look up its route. Routes are listed by callsign, not sent by the aircraft, so they can be missing or wrong. A route that does not fit the aircraft's position is not shown. Airport pins come from OurAirports, which is in the public domain.", &[("Route data", "https://github.com/vradarserver/standing-data"), ("OurAirports", "https://ourairports.com/data/")]);
     text_block(ui, "Privacy", "There is no account and no tracking. AirScope saves only your Worker address, on this computer. Each service sees your IP address, as any website does.", &[]);
 }
 

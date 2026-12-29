@@ -1,7 +1,9 @@
 import { fetchNearby, getCustomWorkerUrl, setWorkerUrl, ApiError } from "./api.js";
 import { AircraftLayer, displayName, leftArea } from "./aircraft.js";
+import { addAirports } from "./airports.js";
 import { createMap, HOME, pointRadiusForZoom } from "./map.js";
 import { PhotoPanel } from "./photos.js";
+import { RoutePanel } from "./routes.js";
 import { AircraftSearch } from "./search.js";
 import { ui, formatAge } from "./ui.js";
 
@@ -23,8 +25,13 @@ map = createMap("map", () => {
   clearTimeout(moveTimer);
   moveTimer = setTimeout(() => refreshNearby(), 700);
 }, (loading) => { $("#coverage").textContent = loading ? "Coverage depends on community receivers" : "Map images are not loading"; });
+addAirports(map);
 layer = new AircraftLayer(map, { onSelect: selectAircraft });
 const photos = new PhotoPanel({ figure: $("#panel-photo"), image: $("#panel-photo-image"), link: $("#panel-photo-link"), caption: $("#panel-photo-caption") });
+const route = new RoutePanel({
+  list: $("#panel-route"), note: $("#panel-route-note"),
+  from: { code: $("#panel-from"), name: $("#panel-from-name") }, to: { code: $("#panel-to"), name: $("#panel-to-name") }
+});
 // Aircraft markers do not depend on the map style, so a slow or blocked tile server must not hold them back.
 refreshNearby();
 setInterval(() => { if (!document.hidden) updateAges(); }, 1000);
@@ -130,6 +137,7 @@ function showDetails(aircraft) {
   shownHex = aircraft?.hex ?? null;
   ui.details(aircraft);
   photos.show(aircraft);
+  route.show(aircraft);
 }
 
 // Center on the part of the map that the open panel leaves visible.
@@ -221,6 +229,7 @@ function showSources() {
     <p><strong>Aircraft data</strong><br>ADS-B and Mode S reports gathered by volunteer receivers, under the Open Database License 1.0. The center of the map, or what you search for, is sent to adsb.lol through a Cloudflare Worker, because adsb.lol does not accept direct requests from browsers.<br>${link("adsb.lol", "https://www.adsb.lol/docs/open-data/api")} · ${link("ODbL 1.0", "https://opendatacommons.org/licenses/odbl/1-0/")}</p>
     <p><strong>Map</strong><br>Map tiles from OpenFreeMap in the OpenMapTiles format, with data from OpenStreetMap contributors.<br>${link("OpenFreeMap", "https://openfreemap.org")} · ${link("OpenMapTiles", "https://www.openmaptiles.org/")} · ${link("OpenStreetMap", "https://www.openstreetmap.org/copyright")}</p>
     <p><strong>Photos</strong><br>Opening an aircraft sends its registration or ICAO24 code to Planespotters.net to look for a photo. If there is none, a built-in photo of the type in its manufacturer's livery is shown.<br>${link("Planespotters.net", "https://www.planespotters.net/")} · ${link("Built-in photo credits", "https://github.com/advik1710/AirScope/blob/main/assets/aircraft/CREDITS.md")}</p>
+    <p><strong>Routes and airports</strong><br>Opening an aircraft sends its callsign to adsb.lol to look up its route. Routes are listed by callsign, not sent by the aircraft, so they can be missing or wrong. A route that does not fit the aircraft's position is not shown. Airport pins come from OurAirports, which is in the public domain.<br>${link("Route data", "https://github.com/vradarserver/standing-data")} · ${link("OurAirports", "https://ourairports.com/data/")}</p>
     <p><strong>Privacy</strong><br>There is no account and no tracking. AirScope saves only your Worker address, in this browser. Each service sees your IP address, as any website does.</p>` });
 }
 

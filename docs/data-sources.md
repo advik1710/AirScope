@@ -9,14 +9,15 @@ AirScope's MIT license covers its own code only. Everything below keeps its own 
 | AirScope's Cloudflare Worker, which queries adsb.lol | The map center and radius, and search terms |
 | OpenFreeMap | Requests for the map area on screen |
 | Planespotters.net | The registration or ICAO24 code of an aircraft when it is opened |
+| adsb.lol's route files | The callsign of an aircraft when it is opened, if it looks like an airline flight |
 | unpkg | A request for the MapLibre library |
 | GitHub Pages | Requests for the site itself |
 
-As with any website, each service also sees the visitor's IP address. adsb.lol is the exception, because the Worker makes those requests.
+As with any website, each service also sees the visitor's IP address. For aircraft requests, adsb.lol sees the Worker's address instead, but route lookups go to it directly.
 
 ## What the apps contact
 
-The Windows and Android apps contact adsb.lol, OpenFreeMap, and Planespotters.net directly, with the same information as above, so all three see the user's IP address. If the user enters a Worker address in Settings, aircraft requests go to that Worker instead of adsb.lol. Requests name the app; those to Planespotters.net also link to this repository, because that service requires a contact link.
+The Windows and Android apps contact adsb.lol, OpenFreeMap, and Planespotters.net directly, with the same information as above, so all three see the user's IP address. If the user enters a Worker address in Settings, aircraft requests go to that Worker instead of adsb.lol. Route lookups still go to adsb.lol. Requests name the app; those to Planespotters.net also link to this repository, because that service requires a contact link.
 
 ## Location
 
@@ -37,6 +38,14 @@ The map uses the public [OpenFreeMap](https://openfreemap.org/) service and its 
 ## Photos of the exact aircraft
 
 These come from the [Planespotters.net](https://www.planespotters.net/) [photo API](https://www.planespotters.net/photo/api) and belong to their photographers. Each photo is credited, links to its Planespotters page, and loads directly from their servers. AirScope does not store or proxy the images. Lookup results stay in memory for up to 12 hours, and lookups pause for a minute after a `429` response.
+
+## Routes
+
+Aircraft do not broadcast where they are going. AirScope looks up the callsign in the [Virtual Radar Server standing data](https://github.com/vradarserver/standing-data), a volunteer-kept list released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) and served by adsb.lol. The list can be out of date or lack a flight, so the app says the route may be wrong and hides one that does not fit the aircraft's position. Results stay in memory for up to 12 hours, and lookups pause for a minute after a `429` response.
+
+## Airports
+
+Airport pins come from [OurAirports](https://ourairports.com/data/), which is in the public domain. Heliports, seaplane bases, and closed airports are left out. To update them, run `node scripts/export-airports.mjs`, which rewrites the files in `assets/airports/`.
 
 ## Bundled photos
 

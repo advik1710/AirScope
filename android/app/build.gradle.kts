@@ -22,8 +22,8 @@ android {
         applicationId = "io.github.advik1710.airscope"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
     signingConfigs {
@@ -54,7 +54,7 @@ android {
     packaging { jniLibs { useLegacyPackaging = true } }
 }
 
-// Photos and fonts are shared with the website and the Windows app instead of being copied here.
+// Photos, airports and fonts are shared with the website and the Windows app instead of being copied here.
 abstract class SharedAssets : DefaultTask() {
     @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val files: ConfigurableFileCollection
     @get:OutputDirectory abstract val output: DirectoryProperty
@@ -71,13 +71,14 @@ abstract class SharedAssets : DefaultTask() {
 val repository = rootDir.parentFile
 val sharedAssets = tasks.register<SharedAssets>("sharedAssets") {
     files.from(fileTree(repository.resolve("assets/aircraft")) { include("*.webp") })
+    files.from(fileTree(repository.resolve("assets/airports")) { include("*.json") })
     files.from(fileTree(repository.resolve("desktop/assets")) { include("*.ttf", "type-photos.json") })
 }
 androidComponents {
     onVariants { it.sources.assets?.addGeneratedSourceDirectory(sharedAssets, SharedAssets::output) }
 }
 
-tasks.withType<Test>().configureEach { inputs.file(repository.resolve("tests/fixtures/fields.json")) }
+tasks.withType<Test>().configureEach { inputs.files(fileTree(repository.resolve("tests/fixtures")), fileTree(repository.resolve("assets/airports"))) }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))

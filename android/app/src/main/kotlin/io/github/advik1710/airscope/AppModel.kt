@@ -88,6 +88,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     private val styleHttp = http.newBuilder().callTimeout(20, TimeUnit.SECONDS).build()
     private val api = AircraftApi(http, clock, userAgent = agent)
     private val photoApi = PhotoApi(http, clock, "$agent (+https://github.com/advik1710/AirScope)")
+    private val routeApi = RouteApi(http, clock, "$agent (+https://github.com/advik1710/AirScope)")
     private val typePhotos by lazy { TypePhotos(app.assets.open("type-photos.json").use { it.readBytes().decodeToString() }) }
 
     var worker by mutableStateOf(preferences.getString("worker", null).orEmpty())
@@ -121,6 +122,17 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         private set
     var photo by mutableStateOf<PhotoState>(PhotoState.None)
         private set
+
+    private var stops by mutableStateOf<List<Stop>?>(null)
+    var routeLoading by mutableStateOf(false)
+        private set
+
+    /** The part of the listed route being flown. It can change with every new position. */
+    val leg: Leg? by derivedStateOf {
+        val plane = selected
+        val route = stops
+        if (plane == null || route == null) null else currentLeg(route, Spot(plane.lat, plane.lon), plane.heading, plane.altitude == Altitude.Ground)
+    }
 
     /** What the map draws. The selected aircraft stays visible whatever the filter is. */
     val shown: List<Aircraft> by derivedStateOf {
@@ -157,6 +169,8 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     private var toastJob: Job? = null
     private var locateJob: Job? = null
     private var photoKey: String? = null
+    private var routeJob: Job? = null
+    private var routeKey: String? = null
     private var failures = 0
 
     private class Answer(val items: List<Aircraft>, val at: Long)
@@ -252,11 +266,16 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         photoJob?.cancel()
         photoKey = null
         photo = PhotoState.None
+        routeJob?.cancel()
+        routeKey = null
+        stops = null
+        routeLoading = false
     }
 
     private fun show(aircraft: Aircraft) {
         selected = aircraft
         loadPhoto(aircraft)
+        loadRoute(aircraft)
     }
 
     fun centerSelected() {
@@ -334,6 +353,26 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         photoJob?.cancel()
         photo = PhotoState.Loading
         photoJob = viewModelScope.launch { photo = exactPhoto(aircraft) ?: typePhoto(aircraft.type) ?: PhotoState.None }
+    }
+
+    private fun loadRoute(aircraft: Aircraft) {
+        val key = "${aircraft.hex}|${aircraft.callsign}"
+        if (key == routeKey) return
+        routeKey = key
+        routeJob?.cancel()
+        stops = null
+        routeLoading = true
+        routeJob = viewModelScope.launch {
+            stops = try {
+                routeApi.find(aircraft.callsign)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "Route lookup failed", error)
+                null
+            }
+            routeLoading = false
+        }
     }
 
     private suspend fun exactPhoto(aircraft: Aircraft): PhotoState? = try {

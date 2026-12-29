@@ -38,6 +38,11 @@
   .text-button { min-height: 32px; }
 
   .aircraft-panel { position: fixed; z-index: 7; top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 72dvh; border-top: 1px solid var(--line); border-left: 0; border-radius: 16px 16px 0 0; animation-name: sheet-in; }
+  /* The sheet is short, so the callsign and route come before the photo. */
+  .panel-body { display: flex; flex-direction: column; }
+  .strip, .route, .route-note { order: -1; }
+  .strip { margin-top: 0; }
+  .panel-photo { margin-top: 16px; }
   .photo-frame { aspect-ratio: 16 / 9; }
   .panel-footer { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
   .info-dialog { padding: 20px; }
