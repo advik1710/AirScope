@@ -23,7 +23,23 @@
 - **Android app.** The same map as a native app written in Kotlin, for Android 8.0 and later.
 - **Accessible.** Keyboard control of the map and aircraft, reduced-motion support, and a layout for phones.
 
-<img src="docs/images/airscope-phone.webp" alt="AirScope on a phone, with aircraft details in a bottom sheet" width="300">
+## Screenshots
+
+### Android app
+
+| Live map | Closer view | Aircraft details |
+| --- | --- | --- |
+| <img src="docs/images/airscope-android.webp" alt="The Android app showing live aircraft over Western Europe" width="260"> | <img src="docs/images/airscope-android-area.webp" alt="The Android app zoomed in on aircraft around Frankfurt" width="260"> | <img src="docs/images/airscope-android-details.webp" alt="The Android app showing the altitude and speed of a selected aircraft" width="260"> |
+
+### Windows app
+
+![The Windows app showing live aircraft over Western Europe](docs/images/airscope-windows.webp)
+
+### Website
+
+| Home page | Live map on a phone |
+| --- | --- |
+| <img src="docs/images/airscope-home.webp" alt="The AirScope home page with download buttons and a link to the live map" width="560"> | <img src="docs/images/airscope-phone.webp" alt="The live map on a phone, with aircraft details in a bottom sheet" width="220"> |
 
 ## Using AirScope
 
@@ -65,8 +81,6 @@ npm test        # unit tests
 
 ## Windows app
 
-![The AirScope Windows app showing live aircraft over Western Europe](docs/images/airscope-windows.webp)
-
 The app in `desktop/` has the same features as the website and draws its own window and map. It is a single `.exe` that needs no installer. [Download it](https://github.com/advik1710/AirScope/releases/latest/download/airscope.exe), or build it yourself: install [Rust](https://rustup.rs/) and run:
 
 ```sh
@@ -77,8 +91,6 @@ cargo build --release
 The program is then at `desktop/target/release/airscope.exe`. It is not code-signed, so Windows may show a warning on other computers.
 
 ## Android app
-
-<img src="docs/images/airscope-android.webp" alt="The AirScope Android app showing live aircraft over Western Europe" width="300">
 
 The app in `android/` has the same features as the website, apart from keyboard control. It needs Android 8.0 or later. [Download the APK](https://github.com/advik1710/AirScope/releases/latest/download/airscope.apk), open it on your phone, and allow installs from your browser or file manager when Android asks. It is not on Google Play and does not update itself.
 
