@@ -1,6 +1,6 @@
 # Architecture
 
-AirScope is a static web app with no build step, database, or user accounts, plus native apps for [Windows](#windows-app) and [Android](#android-app). The browser talks to four services:
+AirScope is a static web app with no build step, database, or user accounts, plus native apps for [Windows](#windows-app) and [Android](#android-app). The browser talks to five services:
 
 ```mermaid
 flowchart LR
@@ -9,6 +9,7 @@ flowchart LR
   W --> A[adsb.lol]
   B -->|map style and tiles| O[OpenFreeMap]
   B -->|photo lookup| P[Planespotters.net]
+  B -->|route lookup| R[adsb.lol route files]
 ```
 
 MapLibre GL JS is loaded from the unpkg CDN.
@@ -29,6 +30,8 @@ The site has two pages: `index.html` is the home page and `map.html` is the live
 | `fields.js` | Groups, labels, and formats every field of an aircraft record |
 | `photos.js` | Finds and shows a photo of the selected aircraft |
 | `type-photos.js` | Maps aircraft types to the bundled photos |
+| `routes.js` | Looks up the listed route and picks the leg being flown |
+| `airports.js` | Adds the airport pins to the map |
 | `icons.js` | Holds the shared plane shape |
 
 ## Data flow
@@ -37,9 +40,12 @@ The site has two pages: `index.html` is the home page and `map.html` is the live
 2. `api.js` requests `/v2/point/{lat}/{lon}/{radius}` through the Worker and normalizes the fields. Missing values stay missing.
 3. `aircraft.js` adds, updates, or removes markers and animates position changes. Every aircraft is drawn, without clustering. Positions older than five minutes are dimmed.
 4. Selecting an aircraft fills the details panel. `photos.js` then looks for a photo by registration, or by ICAO24 code if there is no registration, and falls back to a bundled photo of the type.
-5. The data refreshes every three minutes while the page is visible, and whenever the map moves.
+5. `routes.js` looks up the callsign's listed route. It shows the leg that fits the aircraft's position and heading, or none if the aircraft is over 100 nautical miles off the path.
+6. The data refreshes every three minutes while the page is visible, and whenever the map moves.
 
 Search uses the `/v2/hex/`, `/v2/callsign/`, and `/v2/reg/` endpoints.
+
+Airport pins are bundled in `assets/airports/`. Large airports appear from zoom 6, medium from 8, and small from 10; names join the codes from 11. The small ones are in a separate file that is loaded only when needed.
 
 ## Cloudflare Worker
 
@@ -66,6 +72,7 @@ The app in `desktop/` is written in Rust with [egui](https://github.com/emilk/eg
 | `fields.rs` | Formats every field, matching `fields.js` |
 | `map.rs`, `tiles.rs` | Move the map; download, decode, and draw vector tiles |
 | `photos.rs` | Finds photos, with the same fallbacks as the site |
+| `routes.rs`, `airports.rs` | Look up routes; load the airports drawn on the map |
 | `settings.rs` | Saves the optional Worker address |
 | `location.rs` | Asks Windows for the location when the user requests it |
 | `theme.rs` | Colors, fonts, and icons |
@@ -85,16 +92,17 @@ The app in `android/` is written in Kotlin with Jetpack Compose. [MapLibre Nativ
 | `Aircraft.kt`, `Fields.kt` | Read aircraft records; format every field, matching `fields.js` |
 | `MapData.kt`, `PlaneMap.kt` | Map math and colors; the map and the aircraft on it |
 | `Photos.kt` | Finds photos, with the same fallbacks as the site |
+| `Routes.kt`, `Airports.kt` | Look up routes; prepare the airport pins |
 | `Screen.kt`, `Details.kt` | The main screen; the details panel and dialogs |
 | `Theme.kt` | Colors, fonts, and icons |
 
-Like the Windows app, it calls adsb.lol directly unless the user enters a Worker address, which is kept in the app's private storage. After a failed request it tries again in 15 seconds, then waits longer each time, up to three minutes. The build copies the photos and fonts from `assets/` and `desktop/assets/`, so they are stored once.
+Like the Windows app, it calls adsb.lol directly unless the user enters a Worker address, which is kept in the app's private storage. After a failed request it tries again in 15 seconds, then waits longer each time, up to three minutes. The build copies the photos, airports, and fonts from `assets/` and `desktop/assets/`, so they are stored once.
 
 Release builds are signed with a key that is not in the repository. Without `android/keystore.properties`, `assembleRelease` produces an unsigned APK.
 
 ## Keeping them the same
 
-The apps and the site are meant to behave the same. `tests/parity.test.js` checks that they share their wording, refresh interval, and starting view, and `tests/fixtures/fields.json` checks that they format aircraft data identically.
+The apps and the site are meant to behave the same. `tests/parity.test.js` checks that they share their wording, refresh interval, starting view, and airport zoom levels. `tests/fixtures/fields.json` checks that they format aircraft data identically, and `tests/fixtures/routes.json` that they pick the same route.
 
 ## Design decisions
 
