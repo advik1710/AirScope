@@ -46,6 +46,13 @@ h2, p, dl, dd, ul, figure { margin: 0; padding: 0; }
 .search-empty { padding: 12px 8px; font-size: 13px; color: var(--text-2); }
 .search-empty strong { font: 500 13px/20px var(--mono); color: var(--text); }
 .retry-search { display: block; margin-top: 8px; padding: 0; }
+.search-empty a { color: var(--text); text-underline-offset: 3px; }
+.route-title { display: flex; flex-direction: column; padding: 8px 8px 12px; }
+.route-title strong { font: 500 16px/24px var(--mono); }
+.route-title small { font-size: 12px; line-height: 16px; color: var(--text-2); }
+.route-heading { margin: 0; padding: 12px 8px 4px; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px; font-weight: 600; }
+.route-flights { margin: 0; padding: 0; list-style: none; }
+.route-flight { display: flex; align-items: center; gap: 12px; padding: 8px; }
 
 .text-button { border: 0; border-radius: 4px; background: transparent; color: var(--text); font-size: 13px; text-decoration: underline; text-decoration-color: var(--text-3); text-underline-offset: 3px; transition: text-decoration-color 150ms var(--ease); }
 .text-button:hover { text-decoration-color: var(--text); }

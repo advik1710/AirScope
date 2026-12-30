@@ -23,7 +23,7 @@ data class Stop(val code: String, val name: String, val lat: Double, val lon: Do
 data class Leg(val from: Stop, val to: Stop)
 
 /** How far, in nautical miles, an aircraft may be from the direct path before the listed route is not believed. */
-private const val MAX_DETOUR = 100.0
+internal const val MAX_DETOUR = 100.0
 
 /** Only airline callsigns have listed routes: three letters, then a flight number that starts with a digit. */
 fun routePath(callsign: String): String? {
@@ -43,13 +43,13 @@ fun parseRoute(data: JsonElement): List<Stop>? {
     return stops.takeIf { it.size >= 2 }
 }
 
-private fun distance(a: Spot, b: Spot): Double {
+internal fun distance(a: Spot, b: Spot): Double {
     val half = sin(Math.toRadians(a.lat - b.lat) / 2).pow(2) +
         cos(Math.toRadians(a.lat)) * cos(Math.toRadians(b.lat)) * sin(Math.toRadians(a.lon - b.lon) / 2).pow(2)
     return 2 * 3440.065 * asin(min(1.0, sqrt(half)))
 }
 
-private fun bearing(from: Spot, to: Spot): Double {
+internal fun bearing(from: Spot, to: Spot): Double {
     val turn = Math.toRadians(to.lon - from.lon)
     val start = Math.toRadians(from.lat)
     val end = Math.toRadians(to.lat)

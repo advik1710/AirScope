@@ -20,6 +20,7 @@
 - **Routes.** The departure and arrival airports listed for the aircraft's callsign, when they fit its position.
 - **Airports.** Pins for large airports appear as you zoom in, then medium ones, then small airfields, with names up close.
 - **Search.** Find an aircraft by callsign, registration, or ICAO24 code.
+- **Route search.** Enter two airports to see the aircraft flying between them now and the departures scheduled in the next day.
 - **Honest status.** Data age, rate limits, empty areas, and connection problems are always shown.
 - **Windows app.** The same map as a native program written in Rust, with no browser or webview inside.
 - **Android app.** The same map as a native app written in Kotlin, for Android 8.0 and later.
@@ -50,6 +51,7 @@
 | Callsign | The exact callsign | `BAW593` |
 | Registration | A US registration, one with a hyphen, or `reg:` before any other | `N123AB`, `G-NEOW`, `reg:JA801A` |
 | ICAO24 code | The six-character hex code | `4077e0` |
+| Route | Two airport codes, IATA or ICAO | `LHR-JFK`, `EGLL KJFK`, `LHR to JFK` |
 
 | Key | Action |
 | --- | --- |
@@ -114,11 +116,11 @@ AirScope is a static site written in plain HTML, CSS, and JavaScript modules, wi
 | `index.html` | The home page |
 | `map.html` | The live map |
 | `frontend/` | Styles and scripts for both pages |
-| `assets/` | Fonts, icon, airport lists, manufacturer-livery photos, and the ascii.js library |
+| `assets/` | Fonts, icon, airport and route lists, manufacturer-livery photos, and the ascii.js library |
 | `desktop/` | The Windows app |
 | `android/` | The Android app |
 | `worker/` | The Cloudflare Worker |
-| `scripts/` | The local development server and the photo and airport list exports |
+| `scripts/` | The local development server and the photo, airport, and route list exports |
 | `tests/` | Unit tests |
 | `docs/` | [Architecture](docs/architecture.md) and [data sources](docs/data-sources.md) |
 
@@ -133,7 +135,16 @@ cd worker
 npx wrangler deploy
 ```
 
-Enter the resulting `https://...workers.dev` address in AirScope's settings to use it in your browser or the apps, or change `DEFAULT_WORKER` in `frontend/js/api.js` to use it for every visitor. To accept browser requests from your site only, set `ALLOWED_ORIGIN` in `worker/wrangler.toml` to its origin, such as `https://your-name.github.io`, without a path. Cloudflare's own limits and terms apply.
+Enter the resulting `https://...workers.dev` address in AirScope's settings to use it in your browser or the apps, or change `DEFAULT_WORKER` in `frontend/js/api.js` to use it for every visitor. To accept browser requests from your site only, set `ALLOWED_ORIGIN` in `worker/wrangler.toml` to its origin, such as `https://your-name.github.io`, without a path. Cloudflare's own limits and terms apply. The first deploy creates a storage namespace for timetables and writes its id to `worker/wrangler.toml`.
+
+**Timetables (optional).** Route search lists scheduled flights only if the Worker has a key for [AeroDataBox](https://aerodatabox.com/pricing/). Subscribe to a plan on RapidAPI, then store the key as a secret. Never put it in a file in the repository.
+
+```sh
+cd worker
+npx wrangler secret put AERODATABOX_KEY
+```
+
+Looking up a departure airport uses 4 units, and the Worker keeps the answer for six hours. The free plan has 400 units a month, enough for about 100 lookups, and does not allow commercial use. Without a key, route search still shows live aircraft.
 
 ## Known limitations
 
@@ -143,6 +154,8 @@ Enter the resulting `https://...workers.dev` address in AirScope's settings to u
 - An empty map does not mean an empty sky. Aircraft appear only if they broadcast a position and a receiver picks it up.
 - Not every aircraft or type has a photo. AirScope then shows a silhouette.
 - Routes are looked up by callsign, not sent by the aircraft, so they can be missing or wrong. Most private and military flights have none.
+- Route search finds a live aircraft only if its callsign is listed for that route and a receiver picks it up. Some airlines change callsigns daily, so flights can be missing.
+- Scheduled flights cover the next 18 to 24 hours, can be up to six hours out of date, and need a Worker with a timetable key.
 - Flight history is not available.
 
 ## Contributing
@@ -157,8 +170,9 @@ Bug reports and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIB
 | [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://www.openmaptiles.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright) | Map | Provider terms; map data © OpenStreetMap contributors, ODbL |
 | [Planespotters.net](https://www.planespotters.net/) | Photos of exact aircraft | Copyright of each credited photographer |
 | [Wikimedia Commons](https://commons.wikimedia.org/) | Manufacturer-livery photos | [Listed per photo](assets/aircraft/CREDITS.md) |
-| [Virtual Radar Server standing data](https://github.com/vradarserver/standing-data), served by adsb.lol | Routes | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| [OurAirports](https://ourairports.com/data/) | Airport pins | Public domain |
+| [Virtual Radar Server standing data](https://github.com/vradarserver/standing-data), served by adsb.lol | Routes and route search | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [OurAirports](https://ourairports.com/data/) | Airport pins and names | Public domain |
+| [AeroDataBox](https://aerodatabox.com/) | Scheduled flights | [Provider terms](https://aerodatabox.com/terms/) |
 | [IBM Plex](https://github.com/IBM/plex) | Fonts | [SIL OFL 1.1](assets/fonts/OFL.txt) |
 | [Lucide](https://lucide.dev/) | Icons | [ISC](https://lucide.dev/license) |
 | [ascii.rest](https://github.com/bas3line/ascii) | Character art on the home page | MIT, notice in `assets/vendor/ascii.js` |

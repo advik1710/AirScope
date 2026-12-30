@@ -1,5 +1,6 @@
 import { searchAircraft } from "./api.js";
 import { PLANE_SVG } from "./icons.js";
+import { findAirports, findLive, findScheduled, routeQuery } from "./route-search.js";
 
 const CACHE_MS = 30_000;
 
@@ -50,6 +51,8 @@ export class AircraftSearch {
     this.controller?.abort(); this.controller = new AbortController();
     this.open(true);
     this.results.innerHTML = '<div class="search-empty">Searching</div>';
+    const codes = routeQuery(query);
+    if (codes) { this.runRoute(codes, this.controller.signal); return; }
     try {
       const key = query.toUpperCase();
       const cached = this.cache.get(key);
@@ -64,24 +67,67 @@ export class AircraftSearch {
       this.render(items);
     } catch (error) {
       if (error.name === "AbortError") return;
-      this.results.innerHTML = `<div class="search-empty">${escapeHtml(error.message)}<button class="text-button retry-search" type="button">Try again</button></div>`;
-      this.results.querySelector(".retry-search")?.addEventListener("click", () => this.run());
+      this.fail(this.results, error);
     }
+  }
+
+  fail(target, error) {
+    target.innerHTML = `<div class="search-empty">${escapeHtml(error.message)}<button class="text-button retry-search" type="button">Try again</button></div>`;
+    target.querySelector(".retry-search").addEventListener("click", () => this.run());
+  }
+
+  // Shows aircraft flying the route now and upcoming departures. Each part appears as soon as it is ready.
+  async runRoute(codes, signal) {
+    let airports;
+    try { airports = await findAirports(codes); }
+    catch (error) { if (!signal.aborted) this.fail(this.results, error); return; }
+    if (signal.aborted) return;
+    const missing = codes.filter((code, index) => !airports[index]);
+    if (missing.length || airports[0].icao === airports[1].icao) {
+      this.results.innerHTML = `<div class="search-empty">${missing.length ? `No airport found for ${escapeHtml(missing.join(" or "))}` : "Enter two different airports"}</div>`;
+      return;
+    }
+    const [from, to] = airports;
+    this.results.innerHTML = `<div class="route-title"><strong>${escapeHtml(from.code)} to ${escapeHtml(to.code)}</strong><small>${escapeHtml(from.name)} to ${escapeHtml(to.name)}</small></div>
+      <h2 class="route-heading">Live now</h2><div class="route-live"><div class="search-empty">Searching</div></div>
+      <h2 class="route-heading">Scheduled</h2><div class="route-scheduled"><div class="search-empty">Searching</div></div>`;
+    const part = async (selector, search, show) => {
+      const target = this.results.querySelector(selector);
+      try {
+        const found = await search(from, to, signal);
+        if (!signal.aborted) show(target, found);
+      } catch (error) { if (!signal.aborted) this.fail(target, error); }
+    };
+    await Promise.all([
+      part(".route-live", findLive, (target, items) => this.renderAircraft(target, items, "No live aircraft found. Not every flight has a listed route or is in range of a receiver.", items.length)),
+      part(".route-scheduled", findScheduled, renderScheduled),
+    ]);
   }
 
   render(items) {
+    this.renderAircraft(this.results, items, 'No aircraft found. Callsigns must match exactly. You can also try a six-character ICAO24 code, or put <strong>reg:</strong> before a registration. For a route, enter two airport codes, such as <strong>LHR-JFK</strong>.', 8);
+  }
+
+  renderAircraft(target, items, emptyHtml, most) {
     if (!items.length) {
-      this.results.innerHTML = '<div class="search-empty">No aircraft found. Callsigns must match exactly. You can also try a six-character ICAO24 code, or put <strong>reg:</strong> before a registration.</div>';
+      target.innerHTML = `<div class="search-empty">${emptyHtml}</div>`;
       return;
     }
-    this.results.innerHTML = `<div id="search-options" role="listbox" aria-label="Aircraft found">${items.slice(0, 8).map((item, index) => `<button id="search-result-${index}" class="search-result" role="option" aria-selected="false" type="button" data-index="${index}"><span class="result-icon">${PLANE_SVG}</span><span class="result-copy"><strong>${escapeHtml(item.callsign || "No callsign")}</strong><small>${escapeHtml(item.hex.toUpperCase())}${item.type ? ` · ${escapeHtml(item.type)}` : ""}</small></span><span class="result-meta">${item.altitude === "ground" ? "On ground" : item.altitude != null ? `${Math.round(item.altitude).toLocaleString("en-US")} ft` : "Unknown"}</span></button>`).join("")}</div>`;
-    this.results.querySelectorAll(".search-result").forEach((button) => button.addEventListener("click", () => {
+    target.innerHTML = `<div id="search-options" role="listbox" aria-label="Aircraft found">${items.slice(0, most).map((item, index) => `<button id="search-result-${index}" class="search-result" role="option" aria-selected="false" type="button" data-index="${index}"><span class="result-icon">${PLANE_SVG}</span><span class="result-copy"><strong>${escapeHtml(item.callsign || "No callsign")}</strong><small>${escapeHtml(item.hex.toUpperCase())}${item.type ? ` · ${escapeHtml(item.type)}` : ""}</small></span><span class="result-meta">${item.altitude === "ground" ? "On ground" : item.altitude != null ? `${Math.round(item.altitude).toLocaleString("en-US")} ft` : "Unknown"}</span></button>`).join("")}</div>`;
+    target.querySelectorAll(".search-result").forEach((button) => button.addEventListener("click", () => {
       const item = items[Number(button.dataset.index)]; this.open(false); this.onChoose(item);
     }));
-    if (items.length > 8) this.results.insertAdjacentHTML("beforeend", `<div class="search-empty">Showing 8 of ${items.length} matches</div>`);
+    if (items.length > most) target.insertAdjacentHTML("beforeend", `<div class="search-empty">Showing ${most} of ${items.length} matches</div>`);
   }
 
   clear() { clearTimeout(this.timer); this.controller?.abort(); this.input.value = ""; this.clearButton.hidden = true; this.open(false); this.input.focus(); }
+}
+
+function renderScheduled(target, flights) {
+  if (!flights) { target.innerHTML = '<div class="search-empty">Timetables are not set up on this Worker</div>'; return; }
+  const rows = flights.map((flight) => `<li class="route-flight"><span class="result-copy"><strong>${escapeHtml(flight.number)}</strong><small>${escapeHtml(flight.airline)}</small></span><span class="result-meta">${escapeHtml([flight.departs, flight.arrives].filter(Boolean).join(" – "))}</span></li>`).join("");
+  target.innerHTML = `${rows ? `<ul class="route-flights">${rows}</ul>` : '<div class="search-empty">No departures found in the next day</div>'}
+    <div class="search-empty">${rows ? "Times are local to each airport. " : ""}Timetable from <a href="https://aerodatabox.com/" target="_blank" rel="noopener">AeroDataBox</a></div>`;
 }
 
 function escapeHtml(value) { return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }

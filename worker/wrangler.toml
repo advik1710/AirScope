@@ -6,3 +6,8 @@ compatibility_date = "2026-11-30"
 # Optional. Set this to your GitHub Pages origin, such as https://username.github.io.
 # Leave unset to allow browsers from any origin.
 # ALLOWED_ORIGIN = "https://username.github.io"
+
+# Keeps airport timetables for six hours, so the timetable provider is asked rarely.
+# The first deploy creates the storage and writes its id here.
+[[kv_namespaces]]
+binding = "TIMETABLES"

@@ -27,13 +27,13 @@ export function parseRoute(data) {
 
 const RAD = Math.PI / 180;
 
-function distance(a, b) {
+export function distance(a, b) {
   const half = Math.sin((a.lat - b.lat) * RAD / 2) ** 2
     + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.sin((a.lon - b.lon) * RAD / 2) ** 2;
   return 2 * 3440.065 * Math.asin(Math.min(1, Math.sqrt(half)));
 }
 
-function bearing(from, to) {
+export function bearing(from, to) {
   const turn = (to.lon - from.lon) * RAD;
   const y = Math.sin(turn) * Math.cos(to.lat * RAD);
   const x = Math.cos(from.lat * RAD) * Math.sin(to.lat * RAD) - Math.sin(from.lat * RAD) * Math.cos(to.lat * RAD) * Math.cos(turn);

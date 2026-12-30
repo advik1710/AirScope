@@ -3,6 +3,10 @@ const MAX_RADIUS_NM = 250;
 const CACHE_SECONDS = 30;
 const RATE_SECONDS = 1;
 const lastRequestByIp = new Map();
+const TIMETABLE_HOST = "aerodatabox.p.rapidapi.com";
+const TIMETABLE_SECONDS = 6 * 60 * 60;
+const TIMETABLE_WINDOW_MINUTES = 720;
+const MAX_CALLSIGNS = 100;
 
 export default {
   async fetch(request, env, ctx) {
@@ -11,6 +15,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: headersWith(cors, { "Access-Control-Max-Age": "86400" }) });
     if (request.method !== "GET") return json({ error: "Only GET requests are supported." }, 405, cors);
     if (url.pathname === "/health") return json({ status: "ok", provider: "adsb.lol" }, 200, cors);
+    if (url.pathname.startsWith("/api/schedule/")) return schedule(url.pathname, request, env, cors);
     if (!url.pathname.startsWith("/api/v2/")) return json({ error: "Not found." }, 404, cors);
 
     const providerPath = url.pathname.slice(4);
@@ -19,16 +24,7 @@ export default {
     const cache = caches.default;
     const cached = await cache.match(cacheKey);
     if (cached) return withCors(cached, cors, { "X-AirScope-Cache": "HIT" });
-    const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
-    const now = Date.now();
-    const last = lastRequestByIp.get(clientIp) || 0;
-    if (now - last < RATE_SECONDS * 1000) return json({ error: "Please wait before making another request." }, 429, headersWith(cors, { "Retry-After": "1" }));
-    lastRequestByIp.set(clientIp, now);
-    // Bound the in-memory table; entries are only a best-effort edge-side guard.
-    if (lastRequestByIp.size > 1000) {
-      for (const [ip, timestamp] of lastRequestByIp) if (now - timestamp > 60_000) lastRequestByIp.delete(ip);
-      while (lastRequestByIp.size > 1000) lastRequestByIp.delete(lastRequestByIp.keys().next().value);
-    }
+    if (tooSoon(request)) return json({ error: "Please wait before making another request." }, 429, headersWith(cors, { "Retry-After": "1" }));
 
     try {
       const upstream = await fetch(`${PROVIDER}${providerPath}`, {
@@ -52,6 +48,82 @@ export default {
   }
 };
 
+function tooSoon(request) {
+  const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+  const now = Date.now();
+  if (now - (lastRequestByIp.get(clientIp) || 0) < RATE_SECONDS * 1000) return true;
+  lastRequestByIp.set(clientIp, now);
+  // Bound the in-memory table; entries are only a best-effort edge-side guard.
+  if (lastRequestByIp.size > 1000) {
+    for (const [ip, timestamp] of lastRequestByIp) if (now - timestamp > 60_000) lastRequestByIp.delete(ip);
+    while (lastRequestByIp.size > 1000) lastRequestByIp.delete(lastRequestByIp.keys().next().value);
+  }
+  return false;
+}
+
+// Upcoming flights between two airports. The provider lists whole airports and allows few requests a month, so one
+// departure list is kept for hours and answers every destination. KV holds it because each data center has its own cache.
+async function schedule(path, request, env, cors) {
+  const [, from, to] = path.match(/^\/api\/schedule\/([A-Z]{4})\/([A-Z]{4})$/) || [];
+  if (!from) return json({ error: "Use two four-letter ICAO airport codes." }, 400, cors);
+  if (!env.AERODATABOX_KEY || !env.TIMETABLES) return json({ error: "Timetables are not set up on this Worker." }, 501, cors);
+  try {
+    let departures = await env.TIMETABLES.get(from, "json");
+    if (!departures) {
+      if (tooSoon(request)) return json({ error: "Please wait before making another request." }, 429, headersWith(cors, { "Retry-After": "1" }));
+      departures = await fetchDepartures(from, env.AERODATABOX_KEY);
+      await env.TIMETABLES.put(from, JSON.stringify(departures), { expirationTtl: TIMETABLE_SECONDS });
+    }
+    const now = Date.now();
+    const flights = departures.filter((flight) => flight.to === to && flight.leaves >= now)
+      .map(({ number, airline, departs, arrives }) => ({ number, airline, departs, arrives }));
+    return json({ from, to, flights }, 200, cors);
+  } catch (error) {
+    console.error("Timetable request failed:", error.message);
+    return json({ error: "The timetable provider could not answer." }, 503, cors);
+  }
+}
+
+async function fetchDepartures(airport, key) {
+  const flights = new Map();
+  for (const offset of [0, TIMETABLE_WINDOW_MINUTES]) {
+    // The provider's smaller plans allow one request a second.
+    if (offset) await new Promise((resolve) => setTimeout(resolve, 1100));
+    const query = new URLSearchParams({
+      offsetMinutes: offset, durationMinutes: TIMETABLE_WINDOW_MINUTES, direction: "Departure",
+      withLeg: true, withCancelled: false, withCodeshared: false, withCargo: true, withPrivate: false,
+    });
+    const response = await fetch(`https://${TIMETABLE_HOST}/flights/airports/icao/${airport}?${query}`, {
+      headers: { Accept: "application/json", "X-RapidAPI-Key": key, "X-RapidAPI-Host": TIMETABLE_HOST },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.status === 204) continue;
+    if (!response.ok) throw new Error(`the provider answered ${response.status}`);
+    for (const item of (await response.json()).departures || []) {
+      const scheduled = item.departure?.scheduledTime;
+      const leaves = utc(item.departure?.revisedTime) ?? utc(scheduled);
+      if (!item.number || !item.arrival?.airport?.icao || leaves === null) continue;
+      flights.set(`${item.number}|${scheduled?.utc}`, {
+        number: item.number, airline: item.airline?.name || "", to: item.arrival.airport.icao, leaves,
+        departs: localTime(scheduled), arrives: localTime(item.arrival.scheduledTime),
+      });
+    }
+  }
+  return [...flights.values()].sort((a, b) => a.leaves - b.leaves);
+}
+
+// The provider writes times as "2026-12-30 14:05Z" and "2026-12-30 15:05+01:00".
+function utc(time) {
+  const value = Date.parse(String(time?.utc || "").replace(" ", "T"));
+  return Number.isNaN(value) ? null : value;
+}
+
+// The day and time on the clocks at that airport, such as "Wed 15:05".
+function localTime(time) {
+  const [, date, clock] = String(time?.local || "").match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/) || [];
+  return date ? `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(`${date}T00:00:00Z`).getUTCDay()]} ${clock}` : "";
+}
+
 function isAllowedPath(path) {
   const parts = path.split("/").filter(Boolean);
   if (parts[0] !== "v2") return false;
@@ -60,8 +132,12 @@ function isAllowedPath(path) {
     return Number.isFinite(lat) && lat >= -90 && lat <= 90 && Number.isFinite(lon) && lon >= -180 && lon <= 180 && Number.isFinite(radius) && radius >= 1 && radius <= MAX_RADIUS_NM;
   }
   if ((parts[1] === "hex" || parts[1] === "callsign" || parts[1] === "reg") && parts.length === 3) {
-    try { return /^[a-z0-9 -]{1,40}$/i.test(decodeURIComponent(parts[2])); }
+    let value;
+    try { value = decodeURIComponent(parts[2]); }
     catch { return false; }
+    if (/^[a-z0-9 -]{1,40}$/i.test(value)) return true;
+    const callsigns = value.split(",");
+    return parts[1] === "callsign" && callsigns.length <= MAX_CALLSIGNS && callsigns.every((callsign) => /^[A-Z0-9]{3,8}$/.test(callsign));
   }
   return false;
 }
