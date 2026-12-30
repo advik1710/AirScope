@@ -1,0 +1,34 @@
+{
+  "queries": [
+    { "text": "LHR-JFK", "codes": ["LHR", "JFK"] },
+    { "text": " lhr jfk ", "codes": ["LHR", "JFK"] },
+    { "text": "EGLL to KJFK", "codes": ["EGLL", "KJFK"] },
+    { "text": "LHR – KJFK", "codes": ["LHR", "KJFK"] },
+    { "text": "LHR > JFK", "codes": ["LHR", "JFK"] },
+    { "text": "LHR→JFK", "codes": ["LHR", "JFK"] },
+    { "text": "LHR", "codes": null },
+    { "text": "LHR to", "codes": null },
+    { "text": "LHRJFK", "codes": null },
+    { "text": "LHR-JFK-LAX", "codes": null },
+    { "text": "G-NEOW", "codes": null },
+    { "text": "A6-EVS", "codes": null },
+    { "text": "BAW117", "codes": null },
+    { "text": "TEST 42", "codes": null },
+    { "text": "reg:LHR-JFK", "codes": null },
+    { "text": "", "codes": null }
+  ],
+  "airports": {
+    "LHR": { "lat": 51.47, "lon": -0.46 },
+    "JFK": { "lat": 40.64, "lon": -73.78 }
+  },
+  "live": [
+    { "name": "over the Atlantic towards New York", "from": "LHR", "to": "JFK", "aircraft": { "lat": 53, "lon": -30, "heading": 270, "altitude": 36000 }, "shown": true },
+    { "name": "flying back to London", "from": "LHR", "to": "JFK", "aircraft": { "lat": 53, "lon": -30, "heading": 85, "altitude": 37000 }, "shown": false },
+    { "name": "the flight back is on the route back", "from": "JFK", "to": "LHR", "aircraft": { "lat": 53, "lon": -30, "heading": 85, "altitude": 37000 }, "shown": true },
+    { "name": "taking off away from New York", "from": "LHR", "to": "JFK", "aircraft": { "lat": 51.47, "lon": -0.3, "heading": 90, "altitude": 2000 }, "shown": true },
+    { "name": "landing in New York", "from": "LHR", "to": "JFK", "aircraft": { "lat": 40.6, "lon": -73.6, "heading": 40, "altitude": 1500 }, "shown": true },
+    { "name": "parked at London", "from": "LHR", "to": "JFK", "aircraft": { "lat": 51.47, "lon": -0.46, "heading": 90, "altitude": "ground" }, "shown": true },
+    { "name": "no heading", "from": "LHR", "to": "JFK", "aircraft": { "lat": 53, "lon": -30, "altitude": 36000 }, "shown": true },
+    { "name": "far from the route", "from": "LHR", "to": "JFK", "aircraft": { "lat": 25.2, "lon": 55.3, "heading": 290, "altitude": 30000 }, "shown": false }
+  ]
+}

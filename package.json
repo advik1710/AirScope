@@ -1,10 +1,10 @@
 {
   "name": "airscope",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check frontend/js/home.js && node --check frontend/js/app.js && node --check frontend/js/api.js && node --check frontend/js/map.js && node --check frontend/js/routes.js && node --check frontend/js/airports.js && node --check frontend/js/aircraft.js && node --check frontend/js/search.js && node --check frontend/js/ui.js && node --check frontend/js/fields.js && node --check frontend/js/icons.js && node --check frontend/js/photos.js && node --check frontend/js/type-photos.js && node --check worker/index.js && node --check scripts/serve.mjs && node --check scripts/export-type-photos.mjs && node --check scripts/export-airports.mjs",
+    "check": "node --check frontend/js/home.js && node --check frontend/js/app.js && node --check frontend/js/api.js && node --check frontend/js/map.js && node --check frontend/js/routes.js && node --check frontend/js/route-search.js && node --check frontend/js/airports.js && node --check frontend/js/aircraft.js && node --check frontend/js/search.js && node --check frontend/js/ui.js && node --check frontend/js/fields.js && node --check frontend/js/icons.js && node --check frontend/js/photos.js && node --check frontend/js/type-photos.js && node --check worker/index.js && node --check scripts/serve.mjs && node --check scripts/export-type-photos.mjs && node --check scripts/export-airports.mjs && node --check scripts/export-routes.mjs",
     "serve": "node scripts/serve.mjs",
     "test": "node --test"
   }

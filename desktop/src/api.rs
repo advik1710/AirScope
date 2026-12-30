@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 const API: &str = "https://api.adsb.lol";
+/// Timetables always come from a Worker, because only a Worker can keep the provider's key secret.
+const DEFAULT_WORKER: &str = "https://airscope-api.advikalok17.workers.dev";
 const SPACING: Duration = Duration::from_millis(1100);
 const RATE_LIMIT_PAUSE: Duration = Duration::from_secs(60);
 pub const RATE_LIMITED: &str = "The data source is rate limiting requests. Please wait before trying again.";
@@ -45,6 +47,10 @@ impl Aircraft {
         [&self.callsign, &self.registration].into_iter().find(|name| !name.is_empty()).unwrap_or(&self.hex)
     }
 }
+
+/// A departure from a timetable. Times are local to each airport, such as "Wed 15:05".
+#[derive(Clone, Debug, PartialEq)]
+pub struct Flight { pub number: String, pub airline: String, pub departs: String, pub arrives: String }
 
 pub enum Command {
     Nearby { sequence: u64, lat: f64, lon: f64, radius: u32 },
@@ -128,7 +134,45 @@ fn search(agent: &ureq::Agent, query: &str) -> Result<Vec<Aircraft>, Failure> {
     Ok(Vec::new())
 }
 
-/// Keeps requests from both threads at least `SPACING` apart.
+/// Aircraft using any of these callsigns. Stops early, with what it has, once `wanted` says no.
+pub fn callsigns(agent: &ureq::Agent, callsigns: &[&str], wanted: &dyn Fn() -> bool) -> Result<Vec<Aircraft>, Failure> {
+    let mut found = Vec::new();
+    for batch in callsigns.chunks(100) {
+        if !wanted() { break; }
+        found.extend(get(agent, &format!("/v2/callsign/{}", batch.join(",")))?);
+    }
+    Ok(found)
+}
+
+/// Upcoming flights between two ICAO codes. `Ok(None)` means the Worker has no timetable source,
+/// and `None` that the answer was no longer wanted when its turn came.
+pub fn schedule(from: &str, to: &str, wanted: &dyn Fn() -> bool) -> Option<Result<Option<Vec<Flight>>, Failure>> {
+    #[cfg(feature = "capture")]
+    if let Ok(file) = std::env::var("AIRSCOPE_SCHEDULE") { return Some(Ok(parse_schedule(&std::fs::read(file).ok()?))); }
+    wait_for_turn();
+    if !wanted() { return None; }
+    let worker = WORKER.read().unwrap_or_else(|e| e.into_inner()).clone();
+    let worker = if worker.is_empty() { DEFAULT_WORKER } else { &worker };
+    // Two slow provider requests can be behind one answer.
+    let response = agent(APP_NAME, Duration::from_secs(25)).get(format!("{worker}/api/schedule/{from}/{to}")).header("Accept", "application/json").call();
+    let flights = response.ok().and_then(|mut response| match response.status().as_u16() {
+        // An older Worker does not know this address and answers 404.
+        404 | 501 => Some(None),
+        200 => parse_schedule(&response.body_mut().read_to_vec().ok()?).map(Some),
+        _ => None,
+    });
+    Some(flights.ok_or_else(|| Failure { message: "The timetable is not available right now. Try again later.".into(), pause: None }))
+}
+
+fn parse_schedule(body: &[u8]) -> Option<Vec<Flight>> {
+    let json: Value = serde_json::from_slice(body).ok()?;
+    Some(json["flights"].as_array()?.iter().map(|flight| {
+        let text = |key: &str| flight[key].as_str().unwrap_or("").to_string();
+        Flight { number: text("number"), airline: text("airline"), departs: text("departs"), arrives: text("arrives") }
+    }).collect())
+}
+
+/// Keeps requests from all threads at least `SPACING` apart.
 fn wait_for_turn() {
     static NEXT: OnceLock<Mutex<Instant>> = OnceLock::new();
     let turn = {
@@ -150,6 +194,7 @@ fn get(agent: &ureq::Agent, path: &str) -> Result<Vec<Aircraft>, Failure> {
     })?;
     match response.status().as_u16() {
         200..=299 => {}
+        400 if path.contains(',') => return Err(fail("This Cloudflare Worker is out of date. Deploy the current version to look up live flights.")),
         404 => return Ok(Vec::new()),
         429 => {
             let seconds = response.headers().get("Retry-After").and_then(|value| value.to_str().ok());
@@ -223,6 +268,14 @@ mod tests {
     fn waits_as_long_as_the_source_asks() {
         assert_eq!(retry_after(Some("45")), Duration::from_secs(45));
         for unclear in [None, Some("0"), Some("soon"), Some("-3")] { assert_eq!(retry_after(unclear), RATE_LIMIT_PAUSE); }
+    }
+
+    #[test]
+    fn reads_timetables() {
+        let flights = parse_schedule(br#"{"flights":[{"number":"BA 117","airline":"British Airways","departs":"Wed 08:25","arrives":"Wed 11:20"}]}"#).unwrap();
+        assert_eq!(flights, [Flight { number: "BA 117".into(), airline: "British Airways".into(), departs: "Wed 08:25".into(), arrives: "Wed 11:20".into() }]);
+        assert!(parse_schedule(b"{}").is_none());
+        assert!(parse_schedule(br#"{"flights":[]}"#).unwrap().is_empty());
     }
 
     #[test]

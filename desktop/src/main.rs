@@ -9,6 +9,7 @@ mod fields;
 mod location;
 mod map;
 mod photos;
+mod route_search;
 mod routes;
 mod settings;
 mod theme;

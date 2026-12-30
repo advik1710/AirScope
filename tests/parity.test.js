@@ -11,7 +11,16 @@ const app = await join("desktop/src/", ".rs");
 const android = await join("android/app/src/main/kotlin/io/github/advik1710/airscope/", ".kt");
 
 const SHARED = [
-  "Callsign, registration or ICAO24",
+  "Callsign, registration or route",
+  "Live now", "Scheduled", "No airport found for", "Enter two different airports",
+  "No live aircraft found. Not every flight has a listed route or is in range of a receiver.",
+  "This Cloudflare Worker is out of date. Deploy the current version to look up live flights.",
+  "Timetables are not set up on this Worker", "No departures found in the next day",
+  "Times are local to each airport.", "Timetable from",
+  "The timetable is not available right now. Try again later.",
+  "Could not load the route list. Check your connection and try again.",
+  "For a route, enter two airport codes, such as",
+  "Searching for a route sends the callsigns listed for it to adsb.lol, and sends the two airports to a Cloudflare Worker, which gets the timetable from AeroDataBox.",
   "aircraft in this area",
   "Finding aircraft nearby",
   "No recent positions in this area",
@@ -36,7 +45,7 @@ const SHARED = [
   "Cloudflare Worker URL", "Save connection", "Connection preference saved", "Use an HTTPS Worker URL."
 ];
 // The website is always up to date, so only the apps check for updates.
-const APPS = ["Checking asks GitHub for the latest release.", "Check for updates", "Checking for updates", "You have the latest version.", "Could not check for updates. Try again later.", "is available. Download it, then", "What's new"];
+const APPS = ["Checking asks GitHub for the latest release.", "Check for updates", "Checking for updates", "You have the latest version.", "Could not check for updates. Try again later.", "is available. Download it, then", "What's new", "The list of routes is loaded from GitHub Pages."];
 // The Android app is used by touch.
 const KEYBOARD = "Arrow keys move the map, + and − zoom, and Home resets the view.";
 
@@ -47,6 +56,11 @@ test("the website and the apps use the same wording", () => {
   }
   for (const text of [...SHARED, ...APPS]) assert.ok(android.includes(text), `Android app is missing: ${text}`);
   for (const text of APPS) assert.ok(app.includes(text), `Windows app is missing: ${text}`);
+});
+
+test("the apps ask the same Worker for timetables as the website", () => {
+  const worker = web.match(/DEFAULT_WORKER = "([^"]+)"/)[1];
+  for (const source of [app, android]) assert.ok(source.includes(`"${worker}"`));
 });
 
 test("the website and the apps share timing and the starting view", () => {

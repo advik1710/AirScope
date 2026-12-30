@@ -28,6 +28,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -64,6 +65,15 @@ sealed interface Search {
     data object Running : Search
     data class Found(val items: List<Aircraft>) : Search
     data class Failed(val message: String) : Search
+    data class Note(val message: String) : Search
+    /** Live aircraft and timetables come from different places, so each part loads and fails on its own. */
+    data class Route(val from: Place, val to: Place, val live: Part<List<Aircraft>>, val scheduled: Part<List<Flight>?>) : Search
+}
+
+sealed interface Part<out T> {
+    data object Waiting : Part<Nothing>
+    data class Ready<T>(val value: T) : Part<T>
+    data class Failed(val message: String) : Part<Nothing>
 }
 
 sealed interface PhotoState {
@@ -89,6 +99,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     private val api = AircraftApi(http, clock, userAgent = agent)
     private val photoApi = PhotoApi(http, clock, "$agent (+https://github.com/advik1710/AirScope)")
     private val routeApi = RouteApi(http, clock, "$agent (+https://github.com/advik1710/AirScope)")
+    private val routeSearch = RouteSearch(http, api, agent) { name -> app.assets.open(name).use { it.readBytes().decodeToString() } }
     private val updateApi = UpdateApi(http, agent)
     private val typePhotos by lazy { TypePhotos(app.assets.open("type-photos.json").use { it.readBytes().decodeToString() }) }
 
@@ -314,6 +325,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
 
     private suspend fun findAircraft() {
         val text = query.trim()
+        routeQuery(text)?.let { return findRoute(it) }
         val key = text.uppercase()
         val known = answers[key]?.takeIf { clock() - it.at < 30_000 }
         if (known != null) {
@@ -329,6 +341,39 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         } catch (error: ApiError) {
             Search.Failed(error.message.orEmpty())
         }
+    }
+
+    private suspend fun findRoute(codes: List<String>) {
+        search = Search.Running
+        val places = routeSearch.places(codes)
+        val missing = codes.filterIndexed { index, _ -> places[index] == null }
+        val (from, to) = places
+        if (from == null || to == null) {
+            search = Search.Note("No airport found for ${missing.joinToString(" or ")}")
+            return
+        }
+        if (from.icao == to.icao) {
+            search = Search.Note("Enter two different airports")
+            return
+        }
+        search = Search.Route(from, to, Part.Waiting, Part.Waiting)
+        coroutineScope {
+            launch {
+                val live = part { routeSearch.live(from, to) }
+                (search as? Search.Route)?.let { search = it.copy(live = live) }
+            }
+            launch {
+                val scheduled = part { routeSearch.scheduled(from, to) }
+                (search as? Search.Route)?.let { search = it.copy(scheduled = scheduled) }
+            }
+        }
+    }
+
+    private suspend fun <T> part(find: suspend () -> T): Part<T> = try {
+        Part.Ready(find())
+    } catch (error: ApiError) {
+        Log.w(TAG, "Part of a route search failed", error)
+        Part.Failed(error.message.orEmpty())
     }
 
     fun closeSearch() {

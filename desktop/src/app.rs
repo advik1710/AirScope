@@ -4,6 +4,7 @@ use crate::api::{self, Aircraft, Altitude, Command, Event, Failure};
 use crate::fields::{self, Section};
 use crate::map::{self, MapView, World};
 use crate::photos::{Photos, State};
+use crate::route_search::{self, Part, RouteSearch, route_query};
 use crate::routes::{Routes, Stop};
 use crate::{location, settings};
 use crate::theme::{self, Icon};
@@ -30,7 +31,8 @@ pub enum Filter { All, Airborne, Ground }
 #[derive(Clone, Copy, PartialEq)]
 pub enum Dialog { About, Sources, Settings }
 
-pub enum Search { Idle, Waiting, Found(Vec<Aircraft>), Failed(String) }
+/// `Route` shows the state of `route_search`.
+pub enum Search { Idle, Waiting, Found(Vec<Aircraft>), Failed(String), Route }
 
 /// The formatted fields of the selected aircraft, kept until a newer record arrives.
 struct Details { hex: String, received: Instant, sections: Vec<Section>, missing: Vec<&'static str>, emergency: bool }
@@ -39,6 +41,7 @@ pub struct App {
     pub map: MapView,
     photos: Photos,
     routes: Routes,
+    route_search: RouteSearch,
     nearby: Sender<Command>,
     searches: Sender<Command>,
     events: Receiver<Event>,
@@ -101,12 +104,14 @@ impl App {
             std::thread::spawn(move || api::run(inbox, outbox, wake));
             commands
         };
+        let airports = Airports::load(wake.clone());
         Self {
             nearby: worker(),
             searches: worker(),
             events,
-            map: MapView::new(Tiles::new(wake.clone()), Airports::load(wake.clone()), reduced_motion),
+            map: MapView::new(Tiles::new(wake.clone()), airports.clone(), reduced_motion),
             photos: Photos::new(wake.clone()),
+            route_search: RouteSearch::new(airports, wake.clone()),
             routes: Routes::new(wake),
             list: Vec::new(), pinned: None, area: (HOME.0, HOME.1, 0), selected: None, glides: HashMap::new(), filter: Filter::All, details: None, show_missing: false, scroll_to: None, flight: None, locating: None,
             sequence: 0, loading: false, failure: None, loaded_at: None, refresh_at: Instant::now(), paused_until: None,
@@ -149,6 +154,7 @@ impl App {
 
     fn receive(&mut self) {
         self.updates.receive();
+        if let Some(wait) = self.route_search.receive() { self.pause(wait); }
         while let Ok(event) = self.events.try_recv() {
             match event {
                 Event::Nearby(sequence, result) if sequence == self.sequence => {
@@ -255,12 +261,18 @@ impl App {
         self.search_sequence += 1;
         self.highlighted = None;
         self.search_open = true;
+        self.route_search.cancel();
+        let paused = self.paused_until.is_some_and(|until| Instant::now() < until);
+        if let Some(codes) = route_query(&self.query) {
+            self.search = Search::Route;
+            return self.route_search.start(codes, paused);
+        }
         self.search_cache.retain(|_, (at, _)| at.elapsed() < SEARCH_CACHE);
         if let Some((_, found)) = self.search_cache.get(&search_key(&self.query)) {
             self.search = Search::Found(found.clone());
             return;
         }
-        if self.paused_until.is_some_and(|until| Instant::now() < until) {
+        if paused {
             self.search = Search::Failed(api::RATE_LIMITED.into());
             return;
         }
@@ -271,6 +283,7 @@ impl App {
     pub fn clear_search(&mut self) {
         self.query.clear();
         self.search_sequence += 1;
+        self.route_search.cancel();
         (self.search, self.search_at, self.search_open) = (Search::Idle, None, false);
     }
 
@@ -324,13 +337,22 @@ impl App {
         self.search_box(ui, Rect::from_center_size(rect.center(), vec2(372.0, 34.0)));
     }
 
+    /// The aircraft listed under the search box, which the arrow keys step through.
+    fn results(&self) -> &[Aircraft] {
+        match &self.search {
+            Search::Found(found) => &found[..found.len().min(MAX_RESULTS)],
+            Search::Route => self.route_search.live(),
+            _ => &[],
+        }
+    }
+
     fn search_box(&mut self, ui: &mut Ui, rect: Rect) {
         let id = search_id();
         if ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, Key::F)) { ui.memory_mut(|memory| memory.request_focus(id)); }
         let focused = ui.memory(|memory| memory.has_focus(id));
         // Read before the text field, which would otherwise take these keys.
         let (mut up, mut down) = (false, false);
-        if focused && matches!(&self.search, Search::Found(found) if !found.is_empty()) { ui.input_mut(|input| {
+        if focused && !self.results().is_empty() { ui.input_mut(|input| {
             up = input.consume_key(egui::Modifiers::NONE, Key::ArrowUp);
             down = input.consume_key(egui::Modifiers::NONE, Key::ArrowDown);
         }); }
@@ -341,7 +363,7 @@ impl App {
         let field = Rect::from_min_max(rect.min + vec2(36.0, 0.0), rect.max - vec2(34.0, 0.0));
         let edit = egui::TextEdit::singleline(&mut self.query)
             .id(id).font(theme::sans(14.0)).frame(egui::Frame::NONE).align(Align2::LEFT_CENTER).desired_width(field.width()).char_limit(32)
-            .hint_text(RichText::new("Callsign, registration or ICAO24").font(theme::sans(14.0)).color(theme::TEXT_3));
+            .hint_text(RichText::new("Callsign, registration or route").font(theme::sans(14.0)).color(theme::TEXT_3));
         let response = ui.put(field, edit);
         self.search_focused = response.has_focus();
         if !self.query.is_empty() {
@@ -352,6 +374,7 @@ impl App {
         let enough = self.query.trim().chars().count() >= 3;
         if response.changed() {
             self.search_sequence += 1;
+            self.route_search.cancel();
             (self.search, self.search_open, self.highlighted) = (Search::Idle, enough, None);
             self.search_at = enough.then(|| Instant::now() + TYPING_PAUSE);
         }
@@ -359,54 +382,87 @@ impl App {
         if self.search_at.is_some_and(|at| Instant::now() >= at) { self.search_now(); }
 
         let entered = response.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
-        if let Search::Found(found) = &self.search {
-            let last = found.len().min(MAX_RESULTS).saturating_sub(1);
+        if up || down {
+            let last = self.results().len().saturating_sub(1);
             if down { self.highlighted = Some(self.highlighted.map_or(0, |index| (index + 1).min(last))); }
             if up { self.highlighted = Some(self.highlighted.map_or(last, |index| index.saturating_sub(1))); }
-            if up || down { self.search_open = true; }
+            self.search_open = true;
         }
         if entered {
-            let choice = match &self.search { Search::Found(found) if self.search_open => self.highlighted.and_then(|index| found.get(index)).cloned(), _ => None };
+            let choice = self.highlighted.filter(|_| self.search_open).and_then(|index| self.results().get(index)).cloned();
             match choice {
                 Some(aircraft) => self.choose(aircraft),
                 None if enough && !matches!(self.search, Search::Waiting) => { self.search_now(); ui.memory_mut(|memory| memory.request_focus(id)); }
                 None => ui.memory_mut(|memory| memory.request_focus(id)),
             }
         }
-        if self.search_open && !matches!(self.search, Search::Idle) { self.search_results(ui, rect); }
+        if self.search_open && !matches!(self.search, Search::Idle) { self.search_results(ui, rect, up || down); }
     }
 
-    fn search_results(&mut self, ui: &Ui, under: Rect) {
+    /// `moved` means the arrow keys just chose another aircraft, which must then be in view.
+    fn search_results(&mut self, ui: &Ui, under: Rect, moved: bool) {
         let mut chosen = None;
         let mut retry = false;
+        let highlighted = self.highlighted;
+        let height = (ui.ctx().content_rect().bottom() - under.bottom() - 60.0).max(120.0);
         let area = egui::Area::new(Id::unique("search-results")).order(egui::Order::Foreground).fixed_pos(under.left_bottom() + vec2(0.0, 6.0)).show(ui.ctx(), |ui| {
             egui::Frame::new().fill(theme::RAISED).stroke(Stroke::new(1.0, theme::LINE)).corner_radius(10.0).inner_margin(4.0).show(ui, |ui| {
                 ui.set_width(under.width() - 10.0);
+                let mut list = |ui: &mut Ui, found: &[Aircraft]| for (index, aircraft) in found.iter().enumerate() {
+                    let response = aircraft_row(ui, aircraft, highlighted == Some(index));
+                    if moved && highlighted == Some(index) { response.scroll_to_me(None); }
+                    if response.clicked() { chosen = Some(aircraft.clone()); }
+                };
                 let message = |ui: &mut Ui, text: &str| { egui::Frame::new().inner_margin(10.0).show(ui, |ui| paragraph(ui, text)); };
-                match &self.search {
+                let section = |ui: &mut Ui, text: &str| { egui::Frame::new().inner_margin(egui::Margin { left: 10, right: 10, top: 6, bottom: 2 }).show(ui, |ui| ui.label(RichText::new(text).font(theme::medium(13.0)).color(theme::TEXT))); };
+                growing_scroll(height).show(ui, |ui| match &self.search {
                     Search::Idle => {}
                     Search::Waiting => message(ui, "Searching"),
                     Search::Failed(text) => {
                         message(ui, text);
                         retry = button(ui, "Try again", false).clicked();
                     }
-                    Search::Found(found) if found.is_empty() => message(ui, "No aircraft found. Callsigns must match exactly. You can also try a six-character ICAO24 code, or put reg: before a registration."),
-                    Search::Found(found) => { for (index, aircraft) in found.iter().take(MAX_RESULTS).enumerate() {
-                        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 46.0), Sense::click());
-                        if response.hovered() || self.highlighted == Some(index) { ui.painter().rect_filled(rect, 6.0, theme::HOVER); }
-                        focus_ring(ui, &response, rect, 6.0);
-                        let kind = if aircraft.kind.is_empty() { String::new() } else { format!(" · {}", aircraft.kind) };
-                        let detail = format!("{}{kind}", aircraft.hex.to_uppercase());
-                        let (name, font) = if aircraft.callsign.is_empty() { ("No callsign".to_string(), theme::medium(14.0)) } else { (aircraft.callsign.to_uppercase(), theme::mono_medium(14.0)) };
-                        theme::paint_plane(ui.painter(), rect.left_center() + vec2(20.0, 0.0), 18.0, 0.0, theme::TEXT_2, Stroke::NONE);
-                        ui.painter().text(rect.left_top() + vec2(40.0, 5.0), Align2::LEFT_TOP, &name, font, theme::TEXT);
-                        ui.painter().text(rect.left_bottom() + vec2(40.0, -5.0), Align2::LEFT_BOTTOM, &detail, theme::sans(12.0), theme::TEXT_2);
-                        ui.painter().text(rect.right_center() - vec2(10.0, 0.0), Align2::RIGHT_CENTER, altitude_text(aircraft.altitude), theme::mono(13.0), theme::TEXT_2);
-                        describe(&response, Role::Button, &format!("{name}, {detail}"));
-                        if response.clicked() { chosen = Some(aircraft.clone()); }
+                    Search::Found(found) if found.is_empty() => message(ui, "No aircraft found. Callsigns must match exactly. You can also try a six-character ICAO24 code, or put reg: before a registration. For a route, enter two airport codes, such as LHR-JFK."),
+                    Search::Found(found) => {
+                        list(ui, &found[..found.len().min(MAX_RESULTS)]);
+                        if found.len() > MAX_RESULTS { message(ui, &format!("Showing {MAX_RESULTS} of {} matches", found.len())); }
                     }
-                    if found.len() > MAX_RESULTS { message(ui, &format!("Showing {MAX_RESULTS} of {} matches", found.len())); } }
-                }
+                    Search::Route => match &self.route_search.state {
+                        route_search::State::Waiting => message(ui, "Searching"),
+                        route_search::State::Message(text) => message(ui, text),
+                        route_search::State::Found { from, to, live, scheduled } => {
+                            egui::Frame::new().inner_margin(10.0).show(ui, |ui| {
+                                ui.label(RichText::new(format!("{} to {}", from.code, to.code)).font(theme::mono_medium(16.0)).color(theme::TEXT));
+                                paragraph(ui, &format!("{} to {}", from.name, to.name));
+                            });
+                            section(ui, "Live now");
+                            match live {
+                                Part::Waiting => message(ui, "Searching"),
+                                Part::Failed(text) => { message(ui, text); retry |= ui.push_id("live", |ui| button(ui, "Try again", false).clicked()).inner; }
+                                Part::Ready(found) if found.is_empty() => message(ui, "No live aircraft found. Not every flight has a listed route or is in range of a receiver."),
+                                Part::Ready(found) => list(ui, found),
+                            }
+                            section(ui, "Scheduled");
+                            match scheduled {
+                                Part::Waiting => message(ui, "Searching"),
+                                Part::Failed(text) => { message(ui, text); retry |= ui.push_id("scheduled", |ui| button(ui, "Try again", false).clicked()).inner; }
+                                Part::Ready(None) => message(ui, "Timetables are not set up on this Worker"),
+                                Part::Ready(Some(flights)) => {
+                                    if flights.is_empty() { message(ui, "No departures found in the next day"); }
+                                    for flight in flights { flight_row(ui, flight); }
+                                    egui::Frame::new().inner_margin(10.0).show(ui, |ui| {
+                                        if !flights.is_empty() { paragraph(ui, "Times are local to each airport."); }
+                                        ui.horizontal(|ui| {
+                                            ui.spacing_mut().item_spacing.x = 0.0;
+                                            paragraph(ui, "Timetable from ");
+                                            ui.hyperlink_to(RichText::new("AeroDataBox").font(theme::sans(12.0)).color(theme::TEXT).underline(), "https://aerodatabox.com/");
+                                        });
+                                    });
+                                }
+                            }
+                        }
+                    },
+                });
             });
         });
         if retry { self.search_now(); }
@@ -906,6 +962,38 @@ fn button_at(ui: &mut Ui, rect: Rect, label: &str, primary: bool) -> Response {
     response
 }
 
+/// A floating panel remembers its last size, which would stop a list inside it from growing when more arrives.
+fn growing_scroll(height: f32) -> egui::ScrollArea {
+    egui::ScrollArea::vertical().max_height(height).min_scrolled_height(height)
+}
+
+/// One aircraft in the search results.
+fn aircraft_row(ui: &mut Ui, aircraft: &Aircraft, highlighted: bool) -> Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 46.0), Sense::click());
+    if response.hovered() || highlighted { ui.painter().rect_filled(rect, 6.0, theme::HOVER); }
+    focus_ring(ui, &response, rect, 6.0);
+    let kind = if aircraft.kind.is_empty() { String::new() } else { format!(" · {}", aircraft.kind) };
+    let detail = format!("{}{kind}", aircraft.hex.to_uppercase());
+    let (name, font) = if aircraft.callsign.is_empty() { ("No callsign".to_string(), theme::medium(14.0)) } else { (aircraft.callsign.to_uppercase(), theme::mono_medium(14.0)) };
+    theme::paint_plane(ui.painter(), rect.left_center() + vec2(20.0, 0.0), 18.0, 0.0, theme::TEXT_2, Stroke::NONE);
+    ui.painter().text(rect.left_top() + vec2(40.0, 5.0), Align2::LEFT_TOP, &name, font, theme::TEXT);
+    ui.painter().text(rect.left_bottom() + vec2(40.0, -5.0), Align2::LEFT_BOTTOM, &detail, theme::sans(12.0), theme::TEXT_2);
+    ui.painter().text(rect.right_center() - vec2(10.0, 0.0), Align2::RIGHT_CENTER, altitude_text(aircraft.altitude), theme::mono(13.0), theme::TEXT_2);
+    describe(&response, Role::Button, &format!("{name}, {detail}"));
+    response
+}
+
+/// One departure from a timetable.
+fn flight_row(ui: &mut Ui, flight: &api::Flight) {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 46.0), Sense::hover());
+    let times = [&flight.departs, &flight.arrives].into_iter().filter(|time| !time.is_empty()).map(String::as_str).collect::<Vec<_>>().join(" – ");
+    let times_at = ui.painter().text(rect.right_center() - vec2(10.0, 0.0), Align2::RIGHT_CENTER, &times, theme::mono(13.0), theme::TEXT_2);
+    let painter = ui.painter().with_clip_rect(Rect::from_min_max(rect.min, pos2(times_at.left() - 8.0, rect.bottom())).intersect(ui.clip_rect()));
+    painter.text(rect.left_top() + vec2(10.0, 5.0), Align2::LEFT_TOP, &flight.number, theme::mono_medium(14.0), theme::TEXT);
+    painter.text(rect.left_bottom() + vec2(10.0, -5.0), Align2::LEFT_BOTTOM, &flight.airline, theme::sans(12.0), theme::TEXT_2);
+    describe(&response, Role::Label, &format!("{}, {}, {times}", flight.number, flight.airline));
+}
+
 fn paragraph(ui: &mut Ui, text: &str) {
     ui.add(egui::Label::new(RichText::new(text).font(theme::sans(12.0)).color(theme::TEXT_2).line_height(Some(18.0))).wrap());
 }
@@ -1039,7 +1127,7 @@ fn sources(ui: &mut Ui) {
     text_block(ui, "Aircraft data", "ADS-B and Mode S reports gathered by volunteer receivers, under the Open Database License 1.0. The center of the map, or what you search for, is sent to adsb.lol, directly or through your own Cloudflare Worker.", &[("adsb.lol", "https://www.adsb.lol/docs/open-data/api"), ("ODbL 1.0", "https://opendatacommons.org/licenses/odbl/1-0/")]);
     text_block(ui, "Map", "Map tiles from OpenFreeMap in the OpenMapTiles format, with data from OpenStreetMap contributors.", &[("OpenFreeMap", "https://openfreemap.org"), ("OpenMapTiles", "https://www.openmaptiles.org/"), ("OpenStreetMap", "https://www.openstreetmap.org/copyright")]);
     text_block(ui, "Photos", "Opening an aircraft sends its registration or ICAO24 code to Planespotters.net to look for a photo. If there is none, a built-in photo of the type in its manufacturer's livery is shown.", &[("Planespotters.net", "https://www.planespotters.net/"), ("Built-in photo credits", "https://github.com/advik1710/AirScope/blob/main/assets/aircraft/CREDITS.md")]);
-    text_block(ui, "Routes and airports", "Opening an aircraft sends its callsign to adsb.lol to look up its route. Routes are listed by callsign, not sent by the aircraft, so they can be missing or wrong. A route that does not fit the aircraft's position is not shown. Airport pins come from OurAirports, which is in the public domain.", &[("Route data", "https://github.com/vradarserver/standing-data"), ("OurAirports", "https://ourairports.com/data/")]);
+    text_block(ui, "Routes and airports", "Opening an aircraft sends its callsign to adsb.lol to look up its route. Routes are listed by callsign, not sent by the aircraft, so they can be missing or wrong. A route that does not fit the aircraft's position is not shown. Airport pins come from OurAirports, which is in the public domain. Searching for a route sends the callsigns listed for it to adsb.lol, and sends the two airports to a Cloudflare Worker, which gets the timetable from AeroDataBox. The list of routes is loaded from GitHub Pages.", &[("Route data", "https://github.com/vradarserver/standing-data"), ("OurAirports", "https://ourairports.com/data/"), ("AeroDataBox", "https://aerodatabox.com/")]);
     text_block(ui, "Privacy", "There is no account and no tracking. AirScope saves only your Worker address, on this computer. Each service sees your IP address, as any website does.", &[]);
 }
 
@@ -1052,6 +1140,31 @@ mod tests {
         for (feet, color) in [(-50.0, theme::ALT_LOW), (9_999.0, theme::ALT_LOW), (10_000.0, theme::ALT_MID), (20_000.0, theme::ALT_HIGH), (30_000.0, theme::ALT_CRUISE)] {
             assert_eq!(altitude_color(Altitude::Feet(feet)), color);
         }
+    }
+
+    #[test]
+    fn a_results_list_grows_when_more_arrives() {
+        let ctx = egui::Context::default();
+        let height = |rows: usize| {
+            let mut shown = 0.0;
+            for _ in 0..4 {
+                let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 800.0))), ..Default::default() };
+                let mut output = ctx.run_ui(input, |ui| {
+                    let area = egui::Area::new(Id::unique("results")).show(ui.ctx(), |ui| {
+                        growing_scroll(600.0).show(ui, |ui| for _ in 0..rows { ui.allocate_exact_size(vec2(300.0, 46.0), Sense::hover()); });
+                    });
+                    shown = area.response.rect.height();
+                });
+                output.textures_delta.clear();
+            }
+            shown
+        };
+        let one = height(1);
+        assert!((46.0..100.0).contains(&one), "{one}");
+        let eight = height(8);
+        assert!(eight >= 8.0 * 46.0, "{eight}");
+        let many = height(40);
+        assert!((590.0..=610.0).contains(&many), "{many}");
     }
 
     #[test]

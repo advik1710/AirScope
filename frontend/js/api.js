@@ -1,6 +1,8 @@
 // adsb.lol sends no CORS headers, so browser requests always go through a Worker.
 const DEFAULT_WORKER = "https://airscope-api.advikalok17.workers.dev";
 const REQUEST_TIMEOUT_MS = 12000;
+// The Worker may need two slow answers from the timetable provider.
+const SCHEDULE_TIMEOUT_MS = 25000;
 // The Worker answers 429 to uncached requests from one IP less than a second apart.
 const REQUEST_SPACING_MS = 1100;
 let nextRequestAt = 0;
@@ -102,6 +104,31 @@ export async function searchAircraft(query, signal) {
   const callsignResult = normalizeResponse(await request(`/v2/callsign/${encodeURIComponent(clean)}`, signal));
   if (callsignResult.aircraft.length || !/^N[1-9]\d{0,4}[A-Z]{0,2}$/.test(clean)) return callsignResult;
   return normalizeResponse(await request(`/v2/reg/${encodeURIComponent(clean)}`, signal));
+}
+
+// Aircraft using any of these callsigns now. The Worker accepts up to 100 in one request.
+export async function fetchCallsigns(callsigns, signal) {
+  const aircraft = [];
+  for (let i = 0; i < callsigns.length; i += 100) {
+    try { aircraft.push(...normalizeResponse(await request(`/v2/callsign/${callsigns.slice(i, i + 100).join(",")}`, signal)).aircraft); }
+    catch (error) {
+      if (error.status === 400) throw new ApiError("This Cloudflare Worker is out of date. Deploy the current version to look up live flights.", 400);
+      throw error;
+    }
+  }
+  return aircraft;
+}
+
+// Upcoming flights between two ICAO codes, or null when the Worker has no timetable source.
+export async function fetchSchedule(from, to, signal) {
+  await waitForTurn(signal);
+  try {
+    const response = await fetch(endpoint(`/schedule/${from}/${to}`), { headers: { Accept: "application/json" }, signal: AbortSignal.any([signal, AbortSignal.timeout(SCHEDULE_TIMEOUT_MS)]), cache: "no-store" });
+    // An older Worker does not know this address and answers 404.
+    if (response.status === 501 || response.status === 404) return null;
+    if (response.ok) return (await response.json()).flights;
+  } catch { if (signal.aborted) throw abortError(); }
+  throw new ApiError("The timetable is not available right now. Try again later.");
 }
 
 // Seconds since the position was measured. It keeps growing after the response arrived.

@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 const USER_AGENT: &str = concat!("AirScope/", env!("CARGO_PKG_VERSION"), " (+https://github.com/advik1710/AirScope)");
 const KEEP: Duration = Duration::from_secs(12 * 3600);
 /// How far, in nautical miles, an aircraft may be from the direct path before the listed route is not believed.
-const MAX_DETOUR: f64 = 100.0;
+pub const MAX_DETOUR: f64 = 100.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stop { pub code: String, pub name: String, pub lat: f64, pub lon: f64 }
@@ -98,12 +98,12 @@ fn parse_route(json: &Value) -> Option<Vec<Stop>> {
     (stops.len() >= 2).then_some(stops)
 }
 
-fn distance(a: (f64, f64), b: (f64, f64)) -> f64 {
+pub fn distance(a: (f64, f64), b: (f64, f64)) -> f64 {
     let half = ((a.0 - b.0).to_radians() / 2.0).sin().powi(2) + a.0.to_radians().cos() * b.0.to_radians().cos() * ((a.1 - b.1).to_radians() / 2.0).sin().powi(2);
     2.0 * 3440.065 * half.sqrt().min(1.0).asin()
 }
 
-fn bearing(from: (f64, f64), to: (f64, f64)) -> f64 {
+pub fn bearing(from: (f64, f64), to: (f64, f64)) -> f64 {
     let (turn, start, end) = ((to.1 - from.1).to_radians(), from.0.to_radians(), to.0.to_radians());
     (turn.sin() * end.cos()).atan2(start.cos() * end.sin() - start.sin() * end.cos() * turn.cos()).to_degrees()
 }

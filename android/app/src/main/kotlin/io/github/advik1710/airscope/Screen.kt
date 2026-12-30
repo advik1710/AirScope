@@ -65,6 +65,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
@@ -172,7 +173,7 @@ private fun SearchField(model: AppModel, modifier: Modifier) {
     val fonts = LocalFonts.current
     val focus = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
-    val hint = "Callsign, registration or ICAO24"
+    val hint = "Callsign, registration or route"
     BasicTextField(
         value = model.query,
         onValueChange = model::type,
@@ -181,7 +182,7 @@ private fun SearchField(model: AppModel, modifier: Modifier) {
         cursorBrush = SolidColor(Palette.Accent),
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { model.searchNow(); focus.clearFocus() }),
-        modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.semantics { contentDescription = "Search callsign, registration or ICAO24" },
+        modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.semantics { contentDescription = "Search callsign, registration, ICAO24 or route" },
     ) { field ->
         val shape = RoundedCornerShape(8.dp)
         Row(
@@ -216,34 +217,92 @@ private fun Results(model: AppModel, place: Modifier) {
                     Text(search.message, Modifier.padding(12.dp), style = fonts.sans(14, Palette.Text2))
                     TextAction("Try again", Modifier.padding(horizontal = 4.dp)) { model.searchNow() }
                 }
+                is Search.Note -> Text(search.message, Modifier.padding(12.dp), style = fonts.sans(14, Palette.Text2))
+                is Search.Route -> RouteResults(search, retry = model::searchNow) { focus.clearFocus(); model.choose(it) }
                 is Search.Found -> {
                     if (search.items.isEmpty()) {
                         val text = buildAnnotatedString {
                             append("No aircraft found. Callsigns must match exactly. You can also try a six-character ICAO24 code, or put ")
                             withStyle(SpanStyle(Palette.Text, fontWeight = FontWeight.Medium)) { append("reg:") }
-                            append(" before a registration.")
+                            append(" before a registration. For a route, enter two airport codes, such as ")
+                            withStyle(SpanStyle(Palette.Text, fontWeight = FontWeight.Medium)) { append("LHR-JFK") }
+                            append(".")
                         }
                         Text(text, Modifier.padding(12.dp), style = fonts.sans(14, Palette.Text2))
                     }
-                    for (item in search.items.take(8)) {
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { focus.clearFocus(); model.choose(item) }
-                                .heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(item.callsign.ifEmpty { "No callsign" }, style = fonts.mono(14, medium = true))
-                                Text(listOf(item.hex.uppercase(), item.type).filter { it.isNotEmpty() }.joinToString(" · "), style = fonts.sans(12, Palette.Text2))
-                            }
-                            Text(item.altitudeText, style = fonts.mono(13, Palette.Text2))
-                        }
-                    }
+                    for (item in search.items.take(8)) AircraftRow(item) { focus.clearFocus(); model.choose(item) }
                     if (search.items.size > 8) Text("Showing 8 of ${search.items.size} matches", Modifier.padding(12.dp), style = fonts.sans(12, Palette.Text3))
                 }
             }
         }
     }
 }
+
+@Composable
+private fun AircraftRow(item: Aircraft, onClick: () -> Unit) {
+    val fonts = LocalFonts.current
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(item.callsign.ifEmpty { "No callsign" }, style = fonts.mono(14, medium = true))
+            Text(listOf(item.hex.uppercase(), item.type).filter { it.isNotEmpty() }.joinToString(" · "), style = fonts.sans(12, Palette.Text2))
+        }
+        Text(item.altitudeText, style = fonts.mono(13, Palette.Text2))
+    }
+}
+
+@Composable
+private fun RouteResults(route: Search.Route, retry: () -> Unit, onChoose: (Aircraft) -> Unit) {
+    val fonts = LocalFonts.current
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Text("${route.from.code} to ${route.to.code}", style = fonts.mono(16, medium = true))
+        Text("${route.from.name} to ${route.to.name}", Modifier.padding(top = 2.dp), style = fonts.sans(12, Palette.Text2))
+    }
+    RoutePart("Live now", route.live, retry) { items ->
+        if (items.isEmpty()) Note("No live aircraft found. Not every flight has a listed route or is in range of a receiver.")
+        for (item in items) AircraftRow(item) { onChoose(item) }
+    }
+    RoutePart("Scheduled", route.scheduled, retry) { flights ->
+        if (flights == null) {
+            Note("Timetables are not set up on this Worker")
+            return@RoutePart
+        }
+        if (flights.isEmpty()) Note("No departures found in the next day")
+        for (flight in flights) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(flight.number, style = fonts.mono(14, medium = true))
+                    Text(flight.airline, style = fonts.sans(12, Palette.Text2))
+                }
+                Text(listOf(flight.departs, flight.arrives).filter { it.isNotEmpty() }.joinToString(" – "), style = fonts.mono(12, Palette.Text2))
+            }
+        }
+        val credit = buildAnnotatedString {
+            if (flights.isNotEmpty()) append("Times are local to each airport. ")
+            append("Timetable from ")
+            link("AeroDataBox", "https://aerodatabox.com/")
+        }
+        Text(credit, Modifier.padding(12.dp), style = fonts.sans(13, Palette.Text2))
+    }
+}
+
+@Composable
+private fun <T> RoutePart(title: String, part: Part<T>, retry: () -> Unit, content: @Composable (T) -> Unit) {
+    Text(title, Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 2.dp).semantics { heading() }, style = LocalFonts.current.sans(13, medium = true))
+    when (part) {
+        Part.Waiting -> Note("Searching")
+        is Part.Failed -> {
+            Note(part.message)
+            TextAction("Try again", Modifier.padding(horizontal = 4.dp), retry)
+        }
+        is Part.Ready -> content(part.value)
+    }
+}
+
+@Composable
+private fun Note(text: String) = Text(text, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = LocalFonts.current.sans(14, Palette.Text2))
 
 @Composable
 private fun BoxScope.Stage(model: AppModel, wide: Boolean, height: Dp) {

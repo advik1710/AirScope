@@ -272,7 +272,7 @@ private fun SecondaryButton(label: String, modifier: Modifier = Modifier, onClic
     ) { Text(label, style = LocalFonts.current.sans(14, medium = true)) }
 }
 
-private fun AnnotatedString.Builder.link(label: String, url: String) {
+internal fun AnnotatedString.Builder.link(label: String, url: String) {
     val style = TextLinkStyles(SpanStyle(Palette.Text, textDecoration = TextDecoration.Underline))
     withLink(LinkAnnotation.Url(url, style)) { append(label) }
 }
@@ -373,6 +373,6 @@ private fun Sources() {
     Block("Aircraft data", "ADS-B and Mode S reports gathered by volunteer receivers, under the Open Database License 1.0. The center of the map, or what you search for, is sent to adsb.lol, directly or through your own Cloudflare Worker.", "adsb.lol" to "https://www.adsb.lol/docs/open-data/api", "ODbL 1.0" to "https://opendatacommons.org/licenses/odbl/1-0/")
     Block("Map", "Map tiles from OpenFreeMap in the OpenMapTiles format, with data from OpenStreetMap contributors.", "OpenFreeMap" to "https://openfreemap.org", "OpenMapTiles" to "https://www.openmaptiles.org/", "OpenStreetMap" to "https://www.openstreetmap.org/copyright")
     Block("Photos", "Opening an aircraft sends its registration or ICAO24 code to Planespotters.net to look for a photo. If there is none, a built-in photo of the type in its manufacturer's livery is shown.", "Planespotters.net" to "https://www.planespotters.net/", "Built-in photo credits" to "https://github.com/advik1710/AirScope/blob/main/assets/aircraft/CREDITS.md")
-    Block("Routes and airports", "Opening an aircraft sends its callsign to adsb.lol to look up its route. Routes are listed by callsign, not sent by the aircraft, so they can be missing or wrong. A route that does not fit the aircraft's position is not shown. Airport pins come from OurAirports, which is in the public domain.", "Route data" to "https://github.com/vradarserver/standing-data", "OurAirports" to "https://ourairports.com/data/")
+    Block("Routes and airports", "Opening an aircraft sends its callsign to adsb.lol to look up its route. Routes are listed by callsign, not sent by the aircraft, so they can be missing or wrong. A route that does not fit the aircraft's position is not shown. Airport pins come from OurAirports, which is in the public domain. Searching for a route sends the callsigns listed for it to adsb.lol, and sends the two airports to a Cloudflare Worker, which gets the timetable from AeroDataBox. The list of routes is loaded from GitHub Pages.", "Route data" to "https://github.com/vradarserver/standing-data", "OurAirports" to "https://ourairports.com/data/", "AeroDataBox" to "https://aerodatabox.com/")
     Block("Privacy", "There is no account and no tracking. AirScope saves only your Worker address, on this phone. Each service sees your IP address, as any website does.")
 }
