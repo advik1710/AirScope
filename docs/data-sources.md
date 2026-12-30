@@ -11,6 +11,7 @@ AirScope's MIT license covers its own code only. Everything below keeps its own 
 | Planespotters.net | The registration or ICAO24 code of an aircraft when it is opened |
 | adsb.lol's route files | The callsign of an aircraft when it is opened, if it looks like an airline flight |
 | unpkg | A request for the MapLibre library |
+| Discord | A request for the server panel on the home page, when the visitor scrolls near it. Discord may set its own cookies |
 | GitHub Pages | Requests for the site itself, including the route list for the departure airport's region |
 
 As with any website, each service also sees the visitor's IP address. For aircraft requests, adsb.lol sees the Worker's address instead, but route lookups go to it directly. For timetables, the Worker sends AeroDataBox only the departure airport, so AeroDataBox does not see the visitor's address.
