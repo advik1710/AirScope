@@ -121,6 +121,9 @@ html:not(.js) .side{padding-block:112px}
 ol{margin:6px 0 16px;padding-left:1.3em;color:var(--quiet)}
 li{padding:2px 0}
 li b{color:var(--ink);font-weight:500}
+/* Discord's own panel, beside the text. The rows keep the heading and text together at the top. */
+.discord .grid{grid-template-rows:auto 1fr}
+.discord iframe{grid-column:8/-1;grid-row:1/span 2;justify-self:end;width:min(100%,350px);height:500px;border:0;border-radius:18px}
 footer{border-top:1px solid var(--line);padding-block:32px 48px}
 footer p{grid-column:1/span 8;color:var(--quiet)}
 footer div div{grid-column:10/span 3;display:grid;gap:8px;justify-items:start}
@@ -137,6 +140,7 @@ section{padding-block:72px}
 .signal .head,.signal .lead,.coin{grid-column:1/-1;grid-row:auto}
 .coin{justify-self:center;width:min(100%,360px,46vh)}
 .js .signal{grid-template-rows:auto;align-content:center}
+.discord iframe{grid-column:1/-1;grid-row:auto;justify-self:start}
 }
 
 html:not(.js),html:not(.js) *,html:not(.js) ::before,html:not(.js) ::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
