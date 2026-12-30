@@ -8,6 +8,7 @@ use crate::routes::{Routes, Stop};
 use crate::{location, settings};
 use crate::theme::{self, Icon};
 use crate::tiles::Tiles;
+use crate::updates::{self, Updates};
 use egui::{Align, Align2, Color32, FontId, Id, Key, Pos2, Rect, Response, RichText, Sense, Stroke, StrokeKind, Ui, Vec2, accesskit::Role, pos2, text::LayoutJob, vec2};
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
@@ -80,6 +81,7 @@ pub struct App {
     /// The address being typed in Settings, and the one in use.
     worker_text: String,
     worker: String,
+    pub updates: Updates,
     toast: Option<(String, Instant)>,
     #[cfg(feature = "capture")]
     capture: crate::capture::Capture,
@@ -109,7 +111,7 @@ impl App {
             list: Vec::new(), pinned: None, area: (HOME.0, HOME.1, 0), selected: None, glides: HashMap::new(), filter: Filter::All, details: None, show_missing: false, scroll_to: None, flight: None, locating: None,
             sequence: 0, loading: false, failure: None, loaded_at: None, refresh_at: Instant::now(), paused_until: None,
             query: String::new(), search: Search::Idle, search_sequence: 0, search_at: None, search_open: false, search_focused: false, search_cache: HashMap::new(), highlighted: None,
-            dialog: None, worker_text: String::new(), worker: saved_worker, toast: None,
+            dialog: None, worker_text: String::new(), worker: saved_worker, updates: Updates::new(ctx.clone()), toast: None,
             #[cfg(feature = "capture")]
             capture: crate::capture::Capture::from_args(),
         }
@@ -146,6 +148,7 @@ impl App {
     fn say(&mut self, message: impl Into<String>) { self.toast = Some((message.into(), Instant::now())); }
 
     fn receive(&mut self) {
+        self.updates.receive();
         while let Ok(event) = self.events.try_recv() {
             match event {
                 Event::Nearby(sequence, result) if sequence == self.sequence => {
@@ -273,6 +276,7 @@ impl App {
 
     pub fn open_settings(&mut self) {
         self.worker_text = self.worker.clone();
+        self.updates.reset();
         self.dialog = Some(Dialog::Settings);
     }
 
@@ -716,7 +720,7 @@ impl App {
             egui::ScrollArea::vertical().max_height((ctx.content_rect().height() - 160.0).max(200.0)).show(ui, |ui| match dialog {
                 Dialog::About => about(ui),
                 Dialog::Sources => sources(ui),
-                Dialog::Settings => save = settings_form(ui, &mut self.worker_text),
+                Dialog::Settings => { save = settings_form(ui, &mut self.worker_text); updates_form(ui, &mut self.updates); }
             });
         });
         if save { self.save_settings(); }
@@ -1007,6 +1011,19 @@ fn settings_form(ui: &mut Ui, address: &mut String) -> bool {
     ui.add_space(14.0);
     text_block(ui, "", "Setup instructions are in the repository README.", &[("Source code", "https://github.com/advik1710/AirScope")]);
     save
+}
+
+fn updates_form(ui: &mut Ui, updates: &mut Updates) {
+    text_block(ui, "Updates", &format!("You have version {}. Checking asks GitHub for the latest release.", updates::VERSION), &[]);
+    if button(ui, "Check for updates", false).clicked() { updates.check(); }
+    ui.add_space(12.0);
+    match &updates.state {
+        updates::State::Idle => {}
+        updates::State::Checking => text_block(ui, "", "Checking for updates", &[]),
+        updates::State::Current => text_block(ui, "", "You have the latest version.", &[]),
+        updates::State::Failed => text_block(ui, "", "Could not check for updates. Try again later.", &[]),
+        updates::State::Newer { version, url } => text_block(ui, "", &format!("Version {version} is available. Download it, then replace the airscope.exe you use now."), &[("Download", url), ("What's new", &format!("{}/latest", updates::RELEASES))]),
+    }
 }
 
 // The website shows the same text in frontend/js/app.js, apart from what differs in how each one connects.

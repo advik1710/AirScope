@@ -50,9 +50,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -261,6 +263,15 @@ private fun PrimaryButton(label: String, modifier: Modifier = Modifier, icon: Bo
     }
 }
 
+@Composable
+private fun SecondaryButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier.clip(shape).border(1.dp, Palette.Line, shape).clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 16.dp),
+        Alignment.Center,
+    ) { Text(label, style = LocalFonts.current.sans(14, medium = true)) }
+}
+
 private fun AnnotatedString.Builder.link(label: String, url: String) {
     val style = TextLinkStyles(SpanStyle(Palette.Text, textDecoration = TextDecoration.Underline))
     withLink(LinkAnnotation.Url(url, style)) { append(label) }
@@ -281,7 +292,10 @@ fun InfoDialog(model: AppModel, info: Info) {
                 when (info) {
                     Info.ABOUT -> About()
                     Info.SOURCES -> Sources()
-                    Info.SETTINGS -> SettingsForm(model)
+                    Info.SETTINGS -> {
+                        SettingsForm(model)
+                        Updates(model)
+                    }
                 }
                 // Messages on the map would be hidden behind this dialog.
                 model.toast?.let { Toast(it, Modifier.padding(top = 4.dp)) }
@@ -323,6 +337,25 @@ private fun SettingsForm(model: AppModel) {
     }
     PrimaryButton("Save connection", Modifier.padding(vertical = 14.dp)) { if (model.saveWorker(address)) model.info = null }
     Block(null, "Setup instructions are in the repository README.", "Source code" to "https://github.com/advik1710/AirScope")
+}
+
+@Composable
+private fun Updates(model: AppModel) {
+    Block("Updates", "You have version ${BuildConfig.VERSION_NAME}. Checking asks GitHub for the latest release.")
+    SecondaryButton("Check for updates", Modifier.padding(bottom = 14.dp), model::checkForUpdates)
+    // Screen readers announce the answer when it arrives.
+    Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        when (val update = model.update) {
+            UpdateState.Idle -> {}
+            UpdateState.Checking -> Block(null, "Checking for updates")
+            UpdateState.Current -> Block(null, "You have the latest version.")
+            UpdateState.Failed -> Block(null, "Could not check for updates. Try again later.")
+            is UpdateState.Newer -> Block(
+                null, "Version ${update.version} is available. Download it, then open the file to install it.",
+                "Download" to update.url, "What's new" to "$RELEASES/latest",
+            )
+        }
+    }
 }
 
 // The website and the Windows app show the same text, apart from what differs in how each one connects.

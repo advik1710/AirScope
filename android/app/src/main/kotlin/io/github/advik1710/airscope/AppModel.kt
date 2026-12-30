@@ -89,6 +89,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     private val api = AircraftApi(http, clock, userAgent = agent)
     private val photoApi = PhotoApi(http, clock, "$agent (+https://github.com/advik1710/AirScope)")
     private val routeApi = RouteApi(http, clock, "$agent (+https://github.com/advik1710/AirScope)")
+    private val updateApi = UpdateApi(http, agent)
     private val typePhotos by lazy { TypePhotos(app.assets.open("type-photos.json").use { it.readBytes().decodeToString() }) }
 
     var worker by mutableStateOf(preferences.getString("worker", null).orEmpty())
@@ -113,6 +114,8 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     var toast by mutableStateOf<String?>(null)
         private set
     var info by mutableStateOf<Info?>(null)
+    var update by mutableStateOf<UpdateState>(UpdateState.Idle)
+        private set
     var tilesLoading by mutableStateOf(true)
     var mapStyle by mutableStateOf<String?>(null)
         private set
@@ -394,6 +397,27 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
 
     private suspend fun decode(bytes: ByteArray): ImageBitmap? =
         withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }
+
+    fun openSettings() {
+        // An earlier answer may be out of date.
+        if (update != UpdateState.Checking) update = UpdateState.Idle
+        info = Info.SETTINGS
+    }
+
+    fun checkForUpdates() {
+        if (update == UpdateState.Checking) return
+        update = UpdateState.Checking
+        viewModelScope.launch {
+            update = try {
+                updateApi.check(BuildConfig.VERSION_NAME)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "The update check failed", error)
+                UpdateState.Failed
+            }
+        }
+    }
 
     /** Returns whether the address was accepted. */
     fun saveWorker(text: String): Boolean {

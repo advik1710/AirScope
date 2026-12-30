@@ -13,6 +13,7 @@ mod routes;
 mod settings;
 mod theme;
 mod tiles;
+mod updates;
 
 use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW, SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW};
 

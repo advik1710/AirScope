@@ -19,6 +19,8 @@ As with any website, each service also sees the visitor's IP address. For aircra
 
 The Windows and Android apps contact adsb.lol, OpenFreeMap, and Planespotters.net directly, with the same information as above, so all three see the user's IP address. If the user enters a Worker address in Settings, aircraft requests go to that Worker instead of adsb.lol. Route lookups still go to adsb.lol. Requests name the app; those to Planespotters.net also link to this repository, because that service requires a contact link.
 
+When the user chooses **Check for updates** in Settings, the app asks the [GitHub API](https://docs.github.com/en/rest/releases/releases) for the latest AirScope release, and GitHub sees the user's IP address and the app's name and version. The app never checks by itself, and it does not download or install anything.
+
 ## Location
 
 AirScope asks the browser, Windows, or Android for the user's location only when they choose **Go to my location**. It then moves the map there, so the services above receive that area like any other. The Android app asks for approximate location only. The location is not saved.

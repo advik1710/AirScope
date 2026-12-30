@@ -90,11 +90,11 @@ cd desktop
 cargo build --release
 ```
 
-The program is then at `desktop/target/release/airscope.exe`. It is not code-signed, so Windows may show a warning on other computers.
+The program is then at `desktop/target/release/airscope.exe`. It is not code-signed, so Windows may show a warning on other computers. To look for a newer version, open Settings and choose **Check for updates**.
 
 ## Android app
 
-The app in `android/` has the same features as the website, apart from keyboard control. It needs Android 8.0 or later. [Download the APK](https://github.com/advik1710/AirScope/releases/latest/download/airscope.apk), open it on your phone, and allow installs from your browser or file manager when Android asks. It is not on Google Play and does not update itself.
+The app in `android/` has the same features as the website, apart from keyboard control. It needs Android 8.0 or later. [Download the APK](https://github.com/advik1710/AirScope/releases/latest/download/airscope.apk), open it on your phone, and allow installs from your browser or file manager when Android asks. It is not on Google Play and does not update itself. To look for a newer version, open Settings and choose **Check for updates**.
 
 To build it yourself, install JDK 21 and the Android SDK with platform 37.2, set `ANDROID_HOME` to the SDK folder, and run:
 

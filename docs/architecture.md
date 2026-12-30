@@ -74,6 +74,7 @@ The app in `desktop/` is written in Rust with [egui](https://github.com/emilk/eg
 | `photos.rs` | Finds photos, with the same fallbacks as the site |
 | `routes.rs`, `airports.rs` | Look up routes; load the airports drawn on the map |
 | `settings.rs` | Saves the optional Worker address |
+| `updates.rs` | Asks GitHub for the latest release when the user requests it |
 | `location.rs` | Asks Windows for the location when the user requests it |
 | `theme.rs` | Colors, fonts, and icons |
 | `capture.rs` | Saves screenshots of the running app; only in builds with `--features capture` |
@@ -93,6 +94,7 @@ The app in `android/` is written in Kotlin with Jetpack Compose. [MapLibre Nativ
 | `MapData.kt`, `PlaneMap.kt` | Map math and colors; the map and the aircraft on it |
 | `Photos.kt` | Finds photos, with the same fallbacks as the site |
 | `Routes.kt`, `Airports.kt` | Look up routes; prepare the airport pins |
+| `Updates.kt` | Asks GitHub for the latest release when the user requests it |
 | `Screen.kt`, `Details.kt` | The main screen; the details panel and dialogs |
 | `Theme.kt` | Colors, fonts, and icons |
 
@@ -102,7 +104,9 @@ Release builds are signed with a key that is not in the repository. Without `and
 
 ## Keeping them the same
 
-The apps and the site are meant to behave the same. `tests/parity.test.js` checks that they share their wording, refresh interval, starting view, and airport zoom levels. `tests/fixtures/fields.json` checks that they format aircraft data identically, and `tests/fixtures/routes.json` that they pick the same route.
+The apps and the site are meant to behave the same. `tests/parity.test.js` checks that they share their wording, refresh interval, starting view, and airport zoom levels. `tests/fixtures/fields.json` checks that they format aircraft data identically, and `tests/fixtures/routes.json` that they pick the same route. Only the apps check for updates, and `tests/fixtures/updates.json` checks that both recognize a newer release the same way.
+
+The update check reads the latest GitHub release. Its tag must look like `v1.2.3`, and it must include both `airscope.exe` and `airscope.apk`.
 
 ## Design decisions
 

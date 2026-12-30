@@ -1,0 +1,13 @@
+[
+  { "name": "newer patch", "current": "0.2.0", "tag": "v0.2.1", "files": ["airscope.apk", "airscope.exe"], "answer": "0.2.1" },
+  { "name": "compares numbers, not text", "current": "0.9.0", "tag": "v0.10.0", "files": ["airscope.apk", "airscope.exe"], "answer": "0.10.0" },
+  { "name": "newer major with smaller parts", "current": "0.9.9", "tag": "v1.0.0", "files": ["airscope.apk", "airscope.exe"], "answer": "1.0.0" },
+  { "name": "tag without a v", "current": "0.2.0", "tag": "0.3.0", "files": ["airscope.apk", "airscope.exe"], "answer": "0.3.0" },
+  { "name": "same version", "current": "0.2.0", "tag": "v0.2.0", "files": ["airscope.apk", "airscope.exe"], "answer": "current" },
+  { "name": "older release", "current": "0.3.0", "tag": "v0.2.9", "files": ["airscope.apk", "airscope.exe"], "answer": "current" },
+  { "name": "newer release without the apps", "current": "0.2.0", "tag": "v0.3.0", "files": ["notes.txt"], "answer": "current" },
+  { "name": "tag for one platform", "current": "0.2.0", "tag": "android-v0.3.0", "files": ["airscope.apk", "airscope.exe"], "answer": "unreadable" },
+  { "name": "tag with a suffix", "current": "0.2.0", "tag": "v0.3.0-beta", "files": ["airscope.apk", "airscope.exe"], "answer": "unreadable" },
+  { "name": "tag with two parts", "current": "0.2.0", "tag": "v0.3", "files": ["airscope.apk", "airscope.exe"], "answer": "unreadable" },
+  { "name": "tag with a sign", "current": "0.2.0", "tag": "v0.+3.0", "files": ["airscope.apk", "airscope.exe"], "answer": "unreadable" }
+]
