@@ -35,6 +35,8 @@ const SHARED = [
   "You can send aircraft requests through your own Cloudflare Worker. Leave this blank to use the default connection.",
   "Cloudflare Worker URL", "Save connection", "Connection preference saved", "Use an HTTPS Worker URL."
 ];
+// The website is always up to date, so only the apps check for updates.
+const APPS = ["Checking asks GitHub for the latest release.", "Check for updates", "Checking for updates", "You have the latest version.", "Could not check for updates. Try again later.", "is available. Download it, then", "What's new"];
 // The Android app is used by touch.
 const KEYBOARD = "Arrow keys move the map, + and − zoom, and Home resets the view.";
 
@@ -43,7 +45,8 @@ test("the website and the apps use the same wording", () => {
     assert.ok(web.includes(text), `website is missing: ${text}`);
     assert.ok(app.includes(text), `Windows app is missing: ${text}`);
   }
-  for (const text of SHARED) assert.ok(android.includes(text), `Android app is missing: ${text}`);
+  for (const text of [...SHARED, ...APPS]) assert.ok(android.includes(text), `Android app is missing: ${text}`);
+  for (const text of APPS) assert.ok(app.includes(text), `Windows app is missing: ${text}`);
 });
 
 test("the website and the apps share timing and the starting view", () => {

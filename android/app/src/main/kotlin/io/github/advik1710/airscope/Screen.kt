@@ -147,7 +147,7 @@ private fun TopBar(model: AppModel, wide: Boolean) {
             Text(model.connection.label, style = LocalFonts.current.sans(13, Palette.Text2), maxLines = 1)
             Spacer(Modifier.width(4.dp))
             IconAction(Icons.About, "About AirScope") { model.info = Info.ABOUT }
-            IconAction(Icons.Settings, "Settings") { model.info = Info.SETTINGS }
+            IconAction(Icons.Settings, "Settings") { model.openSettings() }
         }
     }
     if (wide) {

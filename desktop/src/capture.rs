@@ -28,9 +28,10 @@ const STEPS: &[Step] = &[
     (24.0, "search", |app| { app.clear_search(); app.dialog = Some(Dialog::About); }),
     (25.0, "about", |app| app.dialog = Some(Dialog::Sources)),
     (26.0, "sources", |app| app.open_settings()),
-    (27.0, "settings", |app| { app.dialog = None; app.select(None); app.map.fly_to(World::new(51.45, -0.35), 8.5); }),
-    (31.0, "airports", |app| app.map.fly_to(World::new(51.47, -0.45), 11.5)),
-    (35.0, "airport-names", |_| {}),
+    (27.0, "settings", |app| app.updates.check()),
+    (30.0, "updates", |app| { app.dialog = None; app.select(None); app.map.fly_to(World::new(51.45, -0.35), 8.5); }),
+    (34.0, "airports", |app| app.map.fly_to(World::new(51.47, -0.45), 11.5)),
+    (38.0, "airport-names", |_| {}),
 ];
 
 pub fn step(app: &mut App, ctx: &egui::Context) {
